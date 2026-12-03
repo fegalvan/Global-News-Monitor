@@ -1,4 +1,6 @@
 FROM postgres:17-bookworm
 RUN apt-get update \
+    && apt-get install --no-install-recommends -y --only-upgrade \
+        libpam0g libpam-modules libpam-modules-bin libpam-runtime libzstd1 zlib1g zstd \
     && apt-get install --no-install-recommends -y postgresql-17-postgis-3 \
     && rm -rf /var/lib/apt/lists/*
