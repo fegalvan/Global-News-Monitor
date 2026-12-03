@@ -1,0 +1,3529 @@
+{
+  "seed": "gnm-v13-related-followup-v1",
+  "windows": {
+    "20261127130000": {
+      "split": "development",
+      "slots": [
+        "20261127124500",
+        "20261127130000",
+        "20261127131500"
+      ],
+      "event_urls": 736,
+      "titled_urls": 735,
+      "eligible_titled_urls": 735,
+      "candidates_before_sampling": {
+        "equal_title": 5,
+        "token_neighbors": 41,
+        "trigram_neighbors": 61,
+        "moderate_token_overlap": 2640,
+        "same_event_code_place_and_actor": 39,
+        "random": 269745
+      }
+    },
+    "20261129040000": {
+      "split": "development",
+      "slots": [
+        "20261129034500",
+        "20261129040000",
+        "20261129041500"
+      ],
+      "event_urls": 239,
+      "titled_urls": 238,
+      "eligible_titled_urls": 238,
+      "candidates_before_sampling": {
+        "equal_title": 1,
+        "token_neighbors": 31,
+        "trigram_neighbors": 44,
+        "moderate_token_overlap": 375,
+        "same_event_code_place_and_actor": 11,
+        "random": 28203
+      }
+    },
+    "20261201180000": {
+      "split": "holdout",
+      "slots": [
+        "20261201174500",
+        "20261201180000",
+        "20261201181500"
+      ],
+      "event_urls": 973,
+      "titled_urls": 969,
+      "eligible_titled_urls": 969,
+      "candidates_before_sampling": {
+        "equal_title": 17,
+        "token_neighbors": 211,
+        "trigram_neighbors": 360,
+        "moderate_token_overlap": 5328,
+        "same_event_code_place_and_actor": 104,
+        "random": 468996
+      }
+    },
+    "20261203061500": {
+      "split": "holdout",
+      "slots": [
+        "20261203060000",
+        "20261203061500",
+        "20261203063000"
+      ],
+      "event_urls": 572,
+      "titled_urls": 570,
+      "eligible_titled_urls": 570,
+      "candidates_before_sampling": {
+        "equal_title": 5,
+        "token_neighbors": 31,
+        "trigram_neighbors": 71,
+        "moderate_token_overlap": 1376,
+        "same_event_code_place_and_actor": 36,
+        "random": 162165
+      }
+    }
+  },
+  "development_unique_titles": 966,
+  "results": {
+    "exact_url": {
+      "threshold": 1.0,
+      "development": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 27,
+        "fn": 17,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "holdout": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 19,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "exact_title": {
+      "threshold": 1.0,
+      "development": {
+        "tp": 4,
+        "fp": 0,
+        "tn": 27,
+        "fn": 13,
+        "precision": 1.0,
+        "recall": 0.2353,
+        "f1": 0.381
+      },
+      "holdout": {
+        "tp": 4,
+        "fp": 0,
+        "tn": 22,
+        "fn": 15,
+        "precision": 1.0,
+        "recall": 0.2105,
+        "f1": 0.3478
+      }
+    },
+    "same_host_and_title": {
+      "threshold": 1.0,
+      "development": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 27,
+        "fn": 17,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "holdout": {
+        "tp": 0,
+        "fp": 0,
+        "tn": 22,
+        "fn": 19,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "token_jaccard": {
+      "threshold": 0.9,
+      "development": {
+        "tp": 4,
+        "fp": 0,
+        "tn": 27,
+        "fn": 13,
+        "precision": 1.0,
+        "recall": 0.2353,
+        "f1": 0.381
+      },
+      "holdout": {
+        "tp": 5,
+        "fp": 0,
+        "tn": 22,
+        "fn": 14,
+        "precision": 1.0,
+        "recall": 0.2632,
+        "f1": 0.4167
+      }
+    },
+    "token_tfidf": {
+      "threshold": 0.8,
+      "development": {
+        "tp": 9,
+        "fp": 0,
+        "tn": 27,
+        "fn": 8,
+        "precision": 1.0,
+        "recall": 0.5294,
+        "f1": 0.6923
+      },
+      "holdout": {
+        "tp": 11,
+        "fp": 0,
+        "tn": 22,
+        "fn": 8,
+        "precision": 1.0,
+        "recall": 0.5789,
+        "f1": 0.7333
+      }
+    },
+    "trigram_tfidf": {
+      "threshold": 0.8,
+      "development": {
+        "tp": 9,
+        "fp": 0,
+        "tn": 27,
+        "fn": 8,
+        "precision": 1.0,
+        "recall": 0.5294,
+        "f1": 0.6923
+      },
+      "holdout": {
+        "tp": 10,
+        "fp": 0,
+        "tn": 22,
+        "fn": 9,
+        "precision": 1.0,
+        "recall": 0.5263,
+        "f1": 0.6897
+      }
+    }
+  },
+  "earlier_cutoffs_applied_to_current_scores": {
+    "token_jaccard": {
+      "threshold": 0.1,
+      "development": {
+        "tp": 17,
+        "fp": 12,
+        "tn": 15,
+        "fn": 0,
+        "precision": 0.5862,
+        "recall": 1.0,
+        "f1": 0.7391
+      },
+      "holdout": {
+        "tp": 18,
+        "fp": 9,
+        "tn": 13,
+        "fn": 1,
+        "precision": 0.6667,
+        "recall": 0.9474,
+        "f1": 0.7826
+      }
+    },
+    "token_tfidf": {
+      "threshold": 0.3,
+      "development": {
+        "tp": 17,
+        "fp": 4,
+        "tn": 23,
+        "fn": 0,
+        "precision": 0.8095,
+        "recall": 1.0,
+        "f1": 0.8947
+      },
+      "holdout": {
+        "tp": 18,
+        "fp": 1,
+        "tn": 21,
+        "fn": 1,
+        "precision": 0.9474,
+        "recall": 0.9474,
+        "f1": 0.9474
+      }
+    },
+    "trigram_tfidf": {
+      "threshold": 0.2,
+      "development": {
+        "tp": 17,
+        "fp": 5,
+        "tn": 22,
+        "fn": 0,
+        "precision": 0.7727,
+        "recall": 1.0,
+        "f1": 0.8718
+      },
+      "holdout": {
+        "tp": 18,
+        "fp": 1,
+        "tn": 21,
+        "fn": 1,
+        "precision": 0.9474,
+        "recall": 0.9474,
+        "f1": 0.9474
+      }
+    }
+  },
+  "gsg_files_available": {
+    "20261127124600": true,
+    "20261127124700": true,
+    "20261127130100": true,
+    "20261127130200": true,
+    "20261127131600": true,
+    "20261127131700": true,
+    "20261127133100": true,
+    "20261127133200": true,
+    "20261129034600": false,
+    "20261129034700": true,
+    "20261129040100": true,
+    "20261129040200": false,
+    "20261129041600": true,
+    "20261129041700": true,
+    "20261129043100": true,
+    "20261129043200": true,
+    "20261201174600": true,
+    "20261201174700": true,
+    "20261201180100": true,
+    "20261201180200": true,
+    "20261201181600": true,
+    "20261201181700": true,
+    "20261201183100": true,
+    "20261201183200": true,
+    "20261203060100": true,
+    "20261203060200": true,
+    "20261203061600": true,
+    "20261203061700": true,
+    "20261203063100": true,
+    "20261203063200": true,
+    "20261203064600": true,
+    "20261203064700": true
+  },
+  "pairs": [
+    {
+      "id": "000006d81a6c",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "random",
+      "urls": [
+        "http://en.people.cn/n3/2026/1127/c90000-20523956.html",
+        "https://cedarnews.net/newstasks/1203883/iowa-state-university-ag-lab-expanding-just/"
+      ],
+      "titles": [
+        "Chinese buyers meet Danish exporters in Copenhagen to boost trade",
+        "Iowa State University Ag Lab expanding after just 2 years"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127124500"
+      ],
+      "label": "different",
+      "evidence": "Danish export meeting and an Iowa university lab expansion.",
+      "storylines": [
+        "china-denmark-trade",
+        "iowa-state-ag-lab"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.069128
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0000c00d13f2",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "random",
+      "urls": [
+        "https://www.heraldgoa.in/goa/8th-pay-commission-jpmorgan-projects-%E2%82%B915400-average-monthly-gain-and-%E2%82%B93-4-lakh-arrears/497088/",
+        "https://www.tomshardware.com/tech-industry/big-tech/nvidia-agrees-to-usd290-million-settlement-over-2018-crypto-mining-gpu-sales-ends-eight-year-investor-lawsuit-without-admitting-wrongdoing"
+      ],
+      "titles": [
+        "8th Pay Commission: JPMorgan Projects ₹15,400 Average Monthly Gain and ₹3.4 Lakh Arrears",
+        "Nvidia agrees to $290 million settlement over 2018 crypto mining GPU sales — ends eight-year investor lawsuit without admitting wrongdoing"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127130000"
+      ],
+      "label": "different",
+      "evidence": "Indian pay projections and a US investor lawsuit settlement.",
+      "storylines": [
+        "india-pay-commission",
+        "nvidia-crypto-settlement"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.016825
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0000ece6f257",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "random",
+      "urls": [
+        "https://english.pravda.ru/news/russia/174677-tilichiki-airport-eroding-spit-kamchatka/",
+        "https://malawi24.com/2026/11/27/govt-mdas-dominate-escoms-k77bn-debt/"
+      ],
+      "titles": [
+        "Kamchatka Territory: Seawater intrusion damages Tilichiki runway and floods coastal villages",
+        "Govt MDAs dominate ESCOM's K77bn debt"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127130000"
+      ],
+      "label": "different",
+      "evidence": "Russian coastal flood damage and Malawi electricity provider debt.",
+      "storylines": [
+        "tilichiki-flooding",
+        "escom-debt"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.018709
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0001172795a4",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "random",
+      "urls": [
+        "https://www.kokomotribune.com/news/local_news/western-students-plan-for-life-after-graduation/article_c928ea04-fbc5-48a4-afe7-f16186876ae6.html",
+        "https://www.politico.eu/article/asia-pacific-trade-accession-talks-uae-philippines-indonesia/"
+      ],
+      "titles": [
+        "Western students plan for life after graduation",
+        "Asia-Pacific trade bloc opens accession talks with UAE, Philippines and Indonesia"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127124500"
+      ],
+      "label": "different",
+      "evidence": "Student career plans and trade bloc accession talks.",
+      "storylines": [
+        "western-graduation",
+        "cptpp-accession"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.026414
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0002e9303aed",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "random",
+      "urls": [
+        "https://abc7news.com/live-updates/live-bay-area-weather-updates-san-francisco-recovers-severe-flooding-more-storms-king-tides-coming-northern-california/20069742/entry/20097397/",
+        "https://www.thisdaylive.com/2026/11/29/the-abia-consensus/"
+      ],
+      "titles": [
+        "San Francisco Zoo announces Sunday closure due to upcoming storm",
+        "The Abia Consensus – THISDAYLIVE"
+      ],
+      "slots": [
+        "20261129034500",
+        "20261129040000"
+      ],
+      "label": "different",
+      "evidence": "A California zoo closure and commentary on Abia.",
+      "storylines": [
+        "san-francisco-zoo-storm",
+        "abia-politics"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.016396
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "000ba9f5b559",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "random",
+      "urls": [
+        "http://www.businessghana.com/site/news/general/360563/Stakeholders-call-for-intensified-action-to-end-Gender-based-Violence",
+        "https://www.newindianexpress.com/cities/delhi/2026/Nov/29/four-killed-two-injured-in-fire-at-e-rickshaw-parking-area-in-east-delhi"
+      ],
+      "titles": [
+        "Stakeholders call for intensified action to end Gender-based Violence",
+        "Four killed, two injured in fire at e-rickshaw parking area in east Delhi"
+      ],
+      "slots": [
+        "20261129040000",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "An advocacy call and a fatal Delhi parking-area blaze.",
+      "storylines": [
+        "gender-violence-advocacy",
+        "delhi-rickshaw-fire"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.033644
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "000de1fb47cf",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "random",
+      "urls": [
+        "https://www.cnc3.co.tt/ngc-chairmans-160500-monthly-salary-raises-eyebrows/",
+        "https://www.ugandaonline.net/news/2026-11-29--daily-monitor-uganda--chogm-closes-with-issuance-of-kampala-declaration--a92f855b7001/"
+      ],
+      "titles": [
+        "NGC chairman's $160,500 monthly salary raises eyebrows",
+        "Chogm closes with issuance of Kampala Declaration"
+      ],
+      "slots": [
+        "20261129041500",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "Executive pay and an international summit declaration.",
+      "storylines": [
+        "ngc-chair-pay",
+        "kampala-declaration"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.062095
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0014c29fcba7",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "random",
+      "urls": [
+        "https://economictimes.indiatimes.com/industry/energy/oil-gas/india-makes-deepwater-oil-exploration-more-attractive-to-foreign-players-scraps-revenue-share-bidding/articleshow/136259322.cms",
+        "https://kenya-today.com/report-saudi-appeals-court-overturns-100lash-sentence-for-kenyan-domestic-worker-34997/"
+      ],
+      "titles": [
+        "India makes deepwater oil exploration more attractive to foreign players; scraps revenue-share bidding",
+        "Saudi Appeals Court Overturns 100‑Lash Sentence for Kenyan Domestic Worker"
+      ],
+      "slots": [
+        "20261129041500",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "Oil bidding rules and an appeals court decision involving a worker.",
+      "storylines": [
+        "india-deepwater-rules",
+        "saudi-kenyan-worker-sentence"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.010588
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0029f64168e9",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://www.thenational.scot/politics/26767341.uk-government-must-help-lowest-paid-poverty-trap/",
+        "https://www.wosu.org/show/all-sides/2026-11-27/book-highlights-the-history-of-black-police-officers-in-america"
+      ],
+      "titles": [
+        "UK Government must help the lowest-paid out of the poverty trap",
+        "Book highlights the history of Black police officers in America"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127131500"
+      ],
+      "label": "different",
+      "evidence": "British low-pay advocacy and a US history book.",
+      "storylines": [
+        "uk-low-pay",
+        "black-police-history-book"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.105263,
+        "token_tfidf": 0.077769,
+        "trigram_tfidf": 0.067267
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "00342f01343a",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "http://www.brazilsun.com/news/279449917/jetour-brings-global-fan-festival-to-brazil-deepening-its-commitment-to-the-market",
+        "https://www.walesonline.co.uk/business/adam-price-interview-weve-stop-34956037"
+      ],
+      "titles": [
+        "JETOUR Brings Global Fan Festival to Brazil, Deepening Its Commitment to the Market",
+        "The Adam Price interview: 'We've got to stop complaining'"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127124500"
+      ],
+      "label": "different",
+      "evidence": "A commercial festival in Brazil and an interview with Adam Price.",
+      "storylines": [
+        "jetour-brazil-festival",
+        "adam-price-interview"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.1,
+        "token_tfidf": 0.047396,
+        "trigram_tfidf": 0.081715
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "003717741f16",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://www.bbc.co.uk/news/articles/cjdx10k6ln6lo",
+        "https://www.dailyexcelsior.com/meet-the-rising-mayoral-candidate-in-taiwan-whos-also-sanctioned-by-china/"
+      ],
+      "titles": [
+        "Rare quadruplets delivered by specialist 'Quad Squad' in Cardiff",
+        "Meet the rising mayoral candidate in Taiwan who's also sanctioned by China"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127131500"
+      ],
+      "label": "different",
+      "evidence": "An unusual birth in Cardiff and a candidate profile in Taiwan.",
+      "storylines": [
+        "cardiff-quadruplets",
+        "taiwan-mayoral-candidate"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.1,
+        "token_tfidf": 0.063443,
+        "trigram_tfidf": 0.049919
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "003b392fb879",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://punchng.com/police-arrest-two-with-hard-drugs-in-akwa-ibom/",
+        "https://www.riotimesonline.com/rio-police-arrest-officer-capitao-leo-militia-vargem-grande/"
+      ],
+      "titles": [
+        "Police arrest two with hard drugs in Akwa Ibom",
+        "Rio Police Arrest Officer Over Militia"
+      ],
+      "slots": [
+        "20261127131500",
+        "20261127131500"
+      ],
+      "label": "different",
+      "evidence": "Different arrests with distinct locations and allegations.",
+      "storylines": [
+        "akwa-ibom-drug-arrest",
+        "rio-militia-arrest"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.153846,
+        "token_tfidf": 0.229995,
+        "trigram_tfidf": 0.237611
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "00cc719eb925",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://decider.com/2026/11/28/lacey-chabert-teases-hallmark-and-walt-disney-worlds-new-holiday-ever-after-movie-as-the-ultimate-christmas-magic/",
+        "https://highlandcountypress.com/social/wcs-symphonic-winds-salute-americas-250th-and-holiday-season"
+      ],
+      "titles": [
+        "Lacey Chabert teases Hallmark and Walt Disney World's new 'Holiday Ever After' movie as \"the ultimate Christmas magic\"",
+        "WC's Symphonic Winds to salute America's 250th and the holiday season"
+      ],
+      "slots": [
+        "20261129041500",
+        "20261129040000"
+      ],
+      "label": "different",
+      "evidence": "A movie announcement and a concert.",
+      "storylines": [
+        "hallmark-disney-film",
+        "wc-symphonic-winds"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.148148,
+        "token_tfidf": 0.124549,
+        "trigram_tfidf": 0.131406
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "01c462eba1a4",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.panorama.am/en/news/2026/11/27/Kocharyan-draft-constitution/3174397",
+        "https://www.theguardian.com/food/2026/nov/27/cooking-with-anna-haugh-masterchef-irish-food"
+      ],
+      "titles": [
+        "'I can't sleep': Kocharyan takes sarcastic swipe at draft constitution",
+        "Cooking with Anna Haugh: 'A langoustine is easy to make outstanding, but a carrot takes skill' | Winter food and drink"
+      ],
+      "slots": [
+        "20261127131500",
+        "20261127124500"
+      ],
+      "label": "different",
+      "evidence": "Political comments and a cooking feature.",
+      "storylines": [
+        "armenia-draft-constitution",
+        "anna-haugh-cooking"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.034483,
+        "token_tfidf": 0.061897,
+        "trigram_tfidf": 0.091483
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "02c6f082baef",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://timesofindia.indiatimes.com/science/china-is-extending-its-reach-in-space-india-needs-a-strategy/articleshow/136258068.cms",
+        "https://www.legallyindia.com/convos/topic/502880-disputes-in-tier-1"
+      ],
+      "titles": [
+        "China is extending its reach in space. India needs a strategy",
+        "Disputes in Tier 1 | Legally India"
+      ],
+      "slots": [
+        "20261129034500",
+        "20261129041500"
+      ],
+      "label": "different",
+      "evidence": "Space policy and a legal industry feature.",
+      "storylines": [
+        "china-india-space-policy",
+        "tier-one-legal-disputes"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.133333,
+        "token_tfidf": 0.11684,
+        "trigram_tfidf": 0.118472
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "049177d93fda",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://www.thisdaylive.com/2026/11/29/ododo-atiku-and-the-politics-of-perception/",
+        "https://www.ugandaonline.net/news/2026-11-28--daily-monitor-uganda--delivering-hope-can-the-death-of-mothers-be-cut--76f7db122aef/"
+      ],
+      "titles": [
+        "Ododo, Atiku and the Politics of Perception – THISDAYLIVE",
+        "Delivering hope: Can the death of mothers be cut?"
+      ],
+      "slots": [
+        "20261129040000",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "Nigerian political commentary and a maternal health feature.",
+      "storylines": [
+        "ododo-atiku-politics",
+        "maternal-mortality"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.133333,
+        "token_tfidf": 0.066784,
+        "trigram_tfidf": 0.098142
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "06f47d7c65cc",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://chicago.suntimes.com/business/2026/11/28/why-a-chicago-man-will-not-give-up-his-fight-to-bring-back-marshall-fields",
+        "https://timesofindia.indiatimes.com/entertainment/hindi/bollywood/news/he-leaves-a-lot-of-how-i-will-portray-the-character-up-to-me-gulshan-grover-reveals-how-rajiv-rai-shaped-his-iconic-tyson-role-in-mohra/articleshow/136258897.cms"
+      ],
+      "titles": [
+        "Why a Chicago man will not give up his fight to bring back Marshall Field's",
+        "Gulshan Grover: 'He leaves a lot of how I will portray the character up to me': Gulshan Grover reveals how Rajiv Rai shaped his iconic Tyson role in 'Mohra' | Hindi Movie News"
+      ],
+      "slots": [
+        "20261129040000",
+        "20261129040000"
+      ],
+      "label": "different",
+      "evidence": "A campaign to revive a department-store brand and a film interview.",
+      "storylines": [
+        "marshall-field-revival",
+        "mohra-character"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.125,
+        "token_tfidf": 0.11368,
+        "trigram_tfidf": 0.121474
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "071265fafd72",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.hindustantimes.com/cities/others/13-die-as-suv-rams-into-heavy-vehicle-in-jharkhand-s-ramgarh-101795923244246.html",
+        "https://www.newindianexpress.com/india/2026/Nov/29/13-killed-one-injured-as-suv-collides-with-vehicle-in-jharkhands-ramgarh"
+      ],
+      "titles": [
+        "13 die as SUV rams into heavy vehicle in Jharkhand''s Ramgarh",
+        "13 killed, one injured as SUV collides with vehicle in Jharkhand's Ramgarh"
+      ],
+      "slots": [
+        "20261129040000",
+        "20261129034500"
+      ],
+      "label": "same",
+      "evidence": "The same SUV crash in Ramgarh with a matching death toll.",
+      "storylines": [
+        "ramgarh-suv-collision"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.470588,
+        "token_tfidf": 0.573249,
+        "trigram_tfidf": 0.619026
+      },
+      "observed_gsg_score": 0.66
+    },
+    {
+      "id": "11c21ebb5b1f",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.attitude.co.uk/culture/el-roig-releases-new-single-exploring-grindr-dating-540712/",
+        "https://www.dailystar.co.uk/showbiz/sheridan-smith-james-mcavoy-land-37921929"
+      ],
+      "titles": [
+        "El Roig releases new single exploring Grindr and gay dating",
+        "Sheridan Smith and James McAvoy land major spoken word prizes at Star-supported bash"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127124500"
+      ],
+      "label": "different",
+      "evidence": "A single release and spoken word prizes.",
+      "storylines": [
+        "el-roig-single",
+        "spoken-word-prizes"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.043478,
+        "token_tfidf": 0.019934,
+        "trigram_tfidf": 0.029344
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "1b87c5541735",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://newsbusters.org/blogs/nb/tim-graham/2026/11/28/nbc-pulls-nasty-anti-israel-ad-over-backlash-during-primetime-snl",
+        "https://www.spokesman.com/stories/2026/nov/27/nbc-pulls-controversial-israel-aid-ad-during-snl-t/"
+      ],
+      "titles": [
+        "NBC Pulls Controversial Anti-Israel Ad After Backlash During SNL Special",
+        "NBC pulls controversial Israel aid ad during 'SNL' Thanksgiving special"
+      ],
+      "slots": [
+        "20261129034500",
+        "20261129041500"
+      ],
+      "label": "same",
+      "evidence": "NBC removed the disputed Israel-related ad during the same SNL special.",
+      "storylines": [
+        "nbc-snl-israel-ad"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.615385,
+        "token_tfidf": 0.782967,
+        "trigram_tfidf": 0.739622
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "1c5a645a4f45",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.newsweek.com/92-year-old-texas-woman-charged-sons-death-five-decades-later-12772863",
+        "https://www.wsaw.com/2026/11/26/mother-92-charged-5-year-old-sons-death-57-years-after-he-died/"
+      ],
+      "titles": [
+        "92-Year-Old Texas Woman Charged in Son's Death Five Decades Later",
+        "Mother, 92, charged in son's 1969 death in Texas"
+      ],
+      "slots": [
+        "20261127131500",
+        "20261127131500"
+      ],
+      "label": "same",
+      "evidence": "A 92-year-old Texas mother was charged in the decades-old death of her son.",
+      "storylines": [
+        "texas-mother-son-charge"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.466667,
+        "token_tfidf": 0.568996,
+        "trigram_tfidf": 0.479567
+      },
+      "observed_gsg_score": 0.68
+    },
+    {
+      "id": "24d5c839be4c",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://news.az/news/mossad-chief-pushes-for-unilateral-israeli-strike-on-iran-if-needed",
+        "https://www.middle-east-online.com/en/israel%E2%80%99s-mossad-chief-pushes-unilateral-attack-iran"
+      ],
+      "titles": [
+        "Mossad chief pushes for unilateral Israeli strike on Iran if needed",
+        "Israel's Mossad chief pushes for unilateral attack on Iran"
+      ],
+      "slots": [
+        "20261127131500",
+        "20261127131500"
+      ],
+      "label": "same",
+      "evidence": "The Mossad chief advocated a unilateral strike on Iran in both headlines.",
+      "storylines": [
+        "mossad-iran-strike-advocacy"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.5,
+        "token_tfidf": 0.671677,
+        "trigram_tfidf": 0.732907
+      },
+      "observed_gsg_score": 0.48
+    },
+    {
+      "id": "26a2d4d8c096",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://aninews.in/news/world/asia/denmark-eyes-deeper-tech-ties-with-india-seeks-to-attract-skilled-indian-talent-during-fm-visit20261127181501/",
+        "https://www.freepressjournal.in/india/what-musadik-malik-replied-to-immense-hate-from-india-question-by-pak-tv-anchor"
+      ],
+      "titles": [
+        "Denmark eyes deeper tech ties with India, seeks to attract skilled Indian talent during FM visit",
+        "What Musadik Malik Replied To 'Immense Hate From India' Question By Pak TV Anchor"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127130000"
+      ],
+      "label": "different",
+      "evidence": "A Danish minister's India visit and a Pakistani TV exchange.",
+      "storylines": [
+        "denmark-india-tech-ties",
+        "musadik-malik-interview"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.071429,
+        "token_tfidf": 0.051554,
+        "trigram_tfidf": 0.067795
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "3218d4c4cecb",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.newsweek.com/iran-used-elon-musks-starlink-to-attack-us-forces-report-12776137",
+        "https://www.spokesman.com/stories/2026/nov/28/iran-used-elon-musks-starlink-to-help-wage-attacks/"
+      ],
+      "titles": [
+        "Iran Used Elon Musk's Starlink to Attack US Forces: Report",
+        "Iran used Elon Musk's Starlink to help wage attacks against U.S."
+      ],
+      "slots": [
+        "20261129041500",
+        "20261129041500"
+      ],
+      "label": "same",
+      "evidence": "Both report Iranian use of Starlink for attacks on US forces.",
+      "storylines": [
+        "iran-starlink-attack-report"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.4375,
+        "token_tfidf": 0.579321,
+        "trigram_tfidf": 0.636245
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "329d9295051d",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.dw.com/en/the-us-climate-scientists-who-left/audio-80060619",
+        "https://www.nbcbayarea.com/news/national-international/trump-country-specific-tariffs-excess-capacity-china-european-union/4181578/"
+      ],
+      "titles": [
+        "The US climate scientists who left",
+        "Trump proposes new tariffs on China, E.U. and other trade partners – NBC Bay Area"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127131500"
+      ],
+      "label": "different",
+      "evidence": "Climate researchers leaving and a new tariff proposal.",
+      "storylines": [
+        "us-climate-scientists-leave",
+        "trump-trade-tariffs"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.027845
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "338fe3579399",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://indiankanoon.org/doc/130863895/",
+        "https://indiankanoon.org/doc/22684539/"
+      ],
+      "titles": [
+        "Champa vs The State Of Rajasthan on 28 November, 2026",
+        "Mateen Ahmed vs State Of Rajasthan on 28 November, 2026"
+      ],
+      "slots": [
+        "20261129034500",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "Different case parties despite the same court-archive format, state and date.",
+      "storylines": [
+        "champa-rajasthan-case",
+        "mateen-ahmed-rajasthan-case"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.666667,
+        "token_tfidf": 0.710469,
+        "trigram_tfidf": 0.752596
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "3724ee6280b3",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://www.finanznachrichten.de/nachrichten-2026-11/70252078-stardust-solar-energy-inc-stardust-reports-q3-2026-financial-results-296.htm",
+        "https://www.wallstreet-online.de/nachricht/21762379-stardust-reports-q3-2026-financial-results"
+      ],
+      "titles": [
+        "Stardust Solar Energy Inc.: Stardust Reports Q3 2026 Financial Results",
+        "Stardust Reports Q3 2026 Financial Results"
+      ],
+      "slots": [
+        "20261129041500",
+        "20261129034500"
+      ],
+      "label": "same",
+      "evidence": "The same company's Q3 2026 results release.",
+      "storylines": [
+        "stardust-q3-results"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.666667,
+        "token_tfidf": 0.829517,
+        "trigram_tfidf": 0.84304
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "38dacf63fa64",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "equal_title",
+      "urls": [
+        "https://www.cjme.com/2026/11/27/supreme-court-ruling-on-quebecs-secularism-law-expected-friday-morning-2/",
+        "https://www.winnipegsun.com/national-news/supreme-court-ruling-on-quebecs-secularism-law-expected-friday-morning/article_55a7e402-272b-5d6e-8cb6-320c26b60456.html"
+      ],
+      "titles": [
+        "Supreme Court ruling on Quebec's secularism law expected Friday morning",
+        "Supreme Court ruling on Quebec's secularism law expected Friday morning"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127131500"
+      ],
+      "label": "same",
+      "evidence": "Both announce the same expected Supreme Court ruling on Quebec secularism.",
+      "storylines": [
+        "quebec-secularism-ruling"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "3ed1c0fbebfe",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://en.antaranews.com/news/445867/indonesian-lawmaker-proposes-raising-teachers-salaries-to-rp20m-month",
+        "https://en.antaranews.com/news/445887/indonesia-eyes-marine-spatial-planning-to-resolve-boundary-disputes"
+      ],
+      "titles": [
+        "Indonesian lawmaker proposes raising teachers' salaries to Rp20M/month",
+        "Indonesia eyes marine spatial planning to resolve boundary disputes"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127124500"
+      ],
+      "label": "different",
+      "evidence": "A teacher salary proposal and maritime boundary planning.",
+      "storylines": [
+        "indonesia-teacher-pay",
+        "indonesia-maritime-planning"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.058824,
+        "token_tfidf": 0.013132,
+        "trigram_tfidf": 0.177967
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "43a4a14d63b6",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "equal_title",
+      "urls": [
+        "http://www.heraldglobe.com/news/279466549/how-sri-narrendra-gaushubham-foundation-is-bringing-indigenous-cattle-conservation-and-cultural-traditions-together",
+        "https://aninews.in/news/business/how-sri-narrendra8217s-gaushubham-foundation-is-bringing-indigenous-cattle-conservation-and-cultural-traditions-together20261127175126/"
+      ],
+      "titles": [
+        "How Sri Narrendra's GauShubham Foundation Is Bringing Indigenous Cattle Conservation and Cultural Traditions Together",
+        "How Sri Narrendra's GauShubham Foundation Is Bringing Indigenous Cattle Conservation and Cultural Traditions Together"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127130000"
+      ],
+      "label": "uncertain",
+      "evidence": "Identical organization profiles, with no discrete occurrence apparent in either title.",
+      "storylines": [
+        "gaushubham-foundation-profile"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "6612372918a5",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://www.geo.tv/latest/692879-hackers-breach-us-air-force-flagship-cloud-one-computing-platform",
+        "https://www.thehindu.com/news/international/hackers-breach-us-air-force-flagship-cloud-one-computing-platform/article71750783.ece"
+      ],
+      "titles": [
+        "Hackers breach US Air Force flagship Cloud One computing platform",
+        "Hackers breach U.S. Air Force flagship Cloud One computing platform"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127131500"
+      ],
+      "label": "same",
+      "evidence": "The same reported breach of the US Air Force Cloud One platform.",
+      "storylines": [
+        "cloud-one-breach"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.75,
+        "token_tfidf": 0.914529,
+        "trigram_tfidf": 0.963507
+      },
+      "observed_gsg_score": 0.6
+    },
+    {
+      "id": "66b1dd80ffd0",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://www.arabnews.com/world/trump-says-supports-iraqi-leaders-efforts-to-curb-oil-smuggling-3014239",
+        "https://www.freemalaysiatoday.com/category/world/2026/11/27/trump-says-supports-iraqi-leader-s-efforts-to-curb-oil-smuggling"
+      ],
+      "titles": [
+        "Arab News | Trump says supports Iraqi leader's efforts to curb oil-smuggling",
+        "Trump says supports Iraqi leader's efforts to curb oil smuggling"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127124500"
+      ],
+      "label": "same",
+      "evidence": "The same Trump statement supporting the Iraqi leader's effort against oil smuggling.",
+      "storylines": [
+        "iraq-oil-smuggling-trump-support"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.846154,
+        "token_tfidf": 0.92839,
+        "trigram_tfidf": 0.944344
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "6d82adec17c9",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.kitv.com/news/crime/man-arrested-after-allegedly-assaulting-elderly-woman-at-ala-moana-area-home/article_1650ebee-0723-4466-a74f-c7a8a615c1d6.html",
+        "https://www.kitv.com/news/crime/man-arrested-after-allegedly-stabbing-woman-at-a-makaha-home/article_6ae377c2-4de2-4e4d-ac21-dd1c0fbfbff5.html"
+      ],
+      "titles": [
+        "Man arrested after allegedly assaulting elderly woman at Ala Moana area home",
+        "Man arrested after allegedly stabbing woman at a Makaha home"
+      ],
+      "slots": [
+        "20261129034500",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "Different alleged assaults with separate named Hawaii locations.",
+      "storylines": [
+        "ala-moana-assault-arrest",
+        "makaha-stabbing-arrest"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.466667,
+        "token_tfidf": 0.522059,
+        "trigram_tfidf": 0.599515
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "7cf9e02e46bf",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "equal_title",
+      "urls": [
+        "https://www.standard.co.uk/business/business-news/andy-burnham-centrica-british-gas-government-b1306687.html",
+        "https://www.stroudnewsandjournal.co.uk/news/national/26769038.centrica-warns-jobs-government-talks-rough-gas-storage-fail/"
+      ],
+      "titles": [
+        "Centrica warns over jobs after Government talks over Rough gas storage fail",
+        "Centrica warns over jobs after Government talks over Rough gas storage fail"
+      ],
+      "slots": [
+        "20261127131500",
+        "20261127124500"
+      ],
+      "label": "same",
+      "evidence": "The same Centrica jobs warning after failed talks on Rough gas storage.",
+      "storylines": [
+        "centrica-rough-storage-talks"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "7e163f85a466",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.dailynews.com/2014/01/08/new-earthquake-fault-line-maps-shine-light-on-millennium-hollywood/",
+        "https://www.womansworld.com/entertainment/books/nightingale-movie-and-2-more-books-have-libby-library-holds-soaring"
+      ],
+      "titles": [
+        "New earthquake fault-line maps shine light on Millennium Hollywood",
+        "'Nightingale' Movie and 2 More Books Have Libby Library Holds Soaring"
+      ],
+      "slots": [
+        "20261129041500",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "Earthquake mapping and library demand for books.",
+      "storylines": [
+        "hollywood-fault-line-map",
+        "libby-nightingale-interest"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.104834
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "82fcead62173",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "http://www.businessghana.com/site/news/business/360589/AgriFair-2026:-CSIR-to-train-farmers-in-pig,-snail-production",
+        "http://www.businessghana.com/site/news/politics/360595/Women-Lawyers-have-a-big-role-in-law-Reforms-%E2%80%93-Ayine"
+      ],
+      "titles": [
+        "AgriFair 2026: CSIR to train farmers in pig, snail production",
+        "Women Lawyers have a big role in law Reforms – Ayine"
+      ],
+      "slots": [
+        "20261129040000",
+        "20261129040000"
+      ],
+      "label": "different",
+      "evidence": "Farm training and comments on lawyers' participation in reform.",
+      "storylines": [
+        "agrifair-farmer-training",
+        "ayine-women-lawyers"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.052632,
+        "token_tfidf": 0.018634,
+        "trigram_tfidf": 0.051119
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "a7faae7e6989",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://indiankanoon.org/doc/133248717/",
+        "https://indiankanoon.org/doc/13546024/"
+      ],
+      "titles": [
+        "Sahil vs State Of Uttarakhand on 26 November, 2026",
+        "Ravi Kumar Gupta vs State Of Uttarakhand on 26 November, 2026"
+      ],
+      "slots": [
+        "20261127131500",
+        "20261127131500"
+      ],
+      "label": "different",
+      "evidence": "Different case parties despite the same court-archive format, state and date.",
+      "storylines": [
+        "sahil-uttarakhand-case",
+        "ravi-gupta-uttarakhand-case"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.666667,
+        "token_tfidf": 0.68719,
+        "trigram_tfidf": 0.719987
+      },
+      "observed_gsg_score": 0.71
+    },
+    {
+      "id": "aadb1bbfb868",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.foxnews.com/world/british-government-confirms-cyberattack-welfare-department-systems-pulled-offline-precaution",
+        "https://www.gdnonline.com:443/Details/1414275/Cyberattack-hits-British-pensions-department"
+      ],
+      "titles": [
+        "British government confirms cyberattack hit work and pensions department",
+        "World News: Cyberattack hits British pensions department"
+      ],
+      "slots": [
+        "20261129034500",
+        "20261129041500"
+      ],
+      "label": "same",
+      "evidence": "The same reported cyberattack on the British pensions department.",
+      "storylines": [
+        "uk-pensions-department-cyberattack"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.333333,
+        "token_tfidf": 0.598516,
+        "trigram_tfidf": 0.70055
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "ad1a5dbc685f",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.wdbo.com/news/business/republicans-rethink/U72CVG4QHQ5JPP3EEF6PXXO5T4/",
+        "https://www.winnipegfreepress.com/business/2026/11/27/republicans-rethink-tariffs-giving-democrats-an-opening-to-challenge-trump"
+      ],
+      "titles": [
+        "Republicans are rethinking Trump's tariffs, giving Democrats an opening",
+        "Republicans rethink tariffs, giving Democrats an opening to challenge Trump – Winnipeg Free Press"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127130000"
+      ],
+      "label": "same",
+      "evidence": "Both describe the same change in Republican tariff support and Democratic opportunity.",
+      "storylines": [
+        "trump-trade-tariffs"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.4375,
+        "token_tfidf": 0.640774,
+        "trigram_tfidf": 0.738668
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "b06e1dd067a6",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://aninews.in/news/national/politics/congress-mp-rakesh-rathore-says-party-will-strongly-oppose-delimitation-demands-obc-women8217s-inclusion-in-reservation20261127173959/",
+        "https://news.webindia123.com/news/Articles/India/20261127/4525359.html"
+      ],
+      "titles": [
+        "Congress MP Rakesh Rathore says party will strongly oppose Delimitation, demands OBC women's inclusion in reservation",
+        "Congress MP Rakesh Rathore says party will strongly oppose Delimitation, demands OBC womens inclusion in reservation"
+      ],
+      "slots": [
+        "20261127130000",
+        "20261127131500"
+      ],
+      "label": "same",
+      "evidence": "Identical specific comments from Rakesh Rathore on delimitation and OBC reservation.",
+      "storylines": [
+        "rathore-delimitation-statement"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.833333,
+        "token_tfidf": 0.9265,
+        "trigram_tfidf": 0.987906
+      },
+      "observed_gsg_score": 0.91
+    },
+    {
+      "id": "bc74d7f6d232",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "equal_title",
+      "urls": [
+        "http://www.bignewsnetwork.com/news/279466456/trump-seeks-meeting-with-gadi-eisenkot-if-he-becomes-israel-next-prime-minister-report",
+        "https://news.webindia123.com/news/Articles/World/20261127/4525329.html"
+      ],
+      "titles": [
+        "Trump seeks meeting with Gadi Eisenkot if he becomes Israel's next prime minister: Report",
+        "Trump seeks meeting with Gadi Eisenkot if he becomes Israel's next prime minister: Report"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127131500"
+      ],
+      "label": "same",
+      "evidence": "Both report Trump's conditional offer to meet Gadi Eisenkot if he becomes prime minister.",
+      "storylines": [
+        "eisenkot-netanyahu-succession"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "c00ce4da5b10",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "http://www.taiwansun.com/news/279466641/update-ex-government-chief-of-south-china-guangxi-sentenced-to-death-with-reprieve-over-bribery",
+        "https://english.news.cn/20261127/891f94e0a6dd42b289fa62c2f8ee4dd3/c.html"
+      ],
+      "titles": [
+        "Update: Ex-government chief of south China's Guangxi sentenced to death with reprieve over bribery",
+        "Ex-government chief of south China's Guangxi sentenced to death with reprieve over bribery-Xinhua"
+      ],
+      "slots": [
+        "20261127131500",
+        "20261127124500"
+      ],
+      "label": "same",
+      "evidence": "The same sentencing outcome for a former Guangxi government chief in a bribery case.",
+      "storylines": [
+        "guangxi-ex-chief-bribery-sentence"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.882353,
+        "token_tfidf": 0.911718,
+        "trigram_tfidf": 0.898255
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "cc4e6bd6ee60",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://indiankanoon.org/doc/156256083/",
+        "https://indiankanoon.org/doc/199546119/"
+      ],
+      "titles": [
+        "Mahendra vs State Of Rajasthan on 28 November, 2026",
+        "Maniram vs State Of Rajasthan on 28 November, 2026"
+      ],
+      "slots": [
+        "20261129034500",
+        "20261129034500"
+      ],
+      "label": "different",
+      "evidence": "Different case parties despite the same court-archive format, state and date.",
+      "storylines": [
+        "mahendra-rajasthan-case",
+        "maniram-rajasthan-case"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.8,
+        "token_tfidf": 0.788862,
+        "trigram_tfidf": 0.795751
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "d9acf3ef0b6f",
+      "split": "development",
+      "window": "20261127130000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "http://www.bignewsnetwork.com/news/279466541/uganda-to-withdraw-troops-from-dr-congo-lubero-amid-tensions",
+        "https://allafrica.com/stories/202611270293.html"
+      ],
+      "titles": [
+        "Uganda to withdraw troops from DR Congo's Lubero amid tensions",
+        "Uganda: UPDF to Withdraw From DR Congo's Lubero Town"
+      ],
+      "slots": [
+        "20261127124500",
+        "20261127124500"
+      ],
+      "label": "same",
+      "evidence": "Both report Uganda's troop withdrawal from Lubero in DR Congo.",
+      "storylines": [
+        "uganda-lubero-withdrawal"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.615385,
+        "token_tfidf": 0.689133,
+        "trigram_tfidf": 0.696373
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "e370be3e3e39",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://hotair.com/ed-morrissey/2026/11/28/saturdays-final-word-n3821407",
+        "https://www.pressenza.com/2026/11/half-a-century-of-solidarity-with-palestine-when-will-justice-come/"
+      ],
+      "titles": [
+        "Saturday's Final Word",
+        "Half a Century of Solidarity with Palestine. When Will Justice Come?"
+      ],
+      "slots": [
+        "20261129041500",
+        "20261129041500"
+      ],
+      "label": "uncertain",
+      "evidence": "One headline is a generic roundup title whose contents are unclear.",
+      "storylines": [
+        "palestine-solidarity-commentary"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.021111
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "e8d2855c8916",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.thisdaylive.com/2026/11/29/governors-ig-in-the-dock-over-political-violence/",
+        "https://www.thisdaylive.com/2026/11/29/uduere-killings-honour-police-invitation-nobody-is-above-the-law-delta-cp-warns-omo-agege/"
+      ],
+      "titles": [
+        "Governors, IG in the Dock over Political Violence – THISDAYLIVE",
+        "Uduere Killings: Honour Police Invitation, Nobody is Above the Law, Delta CP Warns Omo-Agege – THISDAYLIVE"
+      ],
+      "slots": [
+        "20261129040000",
+        "20261129040000"
+      ],
+      "label": "uncertain",
+      "evidence": "One title gives a general political violence subject, while the other names the Uduere case.",
+      "storylines": [
+        "delta-uduere-killings"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.086957,
+        "token_tfidf": 0.081736,
+        "trigram_tfidf": 0.231679
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "ebb38ddd60e0",
+      "split": "development",
+      "window": "20261129040000",
+      "stratum": "equal_title",
+      "urls": [
+        "https://abc7.com/post/israel-gaza-news-today-2-watchmen-doctors-borders-killed-israeli-strike-strip/20097640/",
+        "https://abc7news.com/post/israel-gaza-news-today-2-watchmen-doctors-borders-killed-israeli-strike-strip/20097640/"
+      ],
+      "titles": [
+        "Israel-Gaza news today: 2 watchmen for Doctors Without Borders killed in Israeli strike in Gaza Strip",
+        "Israel-Gaza news today: 2 watchmen for Doctors Without Borders killed in Israeli strike in Gaza Strip"
+      ],
+      "slots": [
+        "20261129040000",
+        "20261129034500"
+      ],
+      "label": "same",
+      "evidence": "Both identify the same strike and two Doctors Without Borders watchmen.",
+      "storylines": [
+        "gaza-msf-watchmen-strike"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "00000332bfae",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "random",
+      "urls": [
+        "https://leadership.ng/atiku-failed-to-address-northeast-road-decay-as-vice-president-oshiomhole/",
+        "https://www.dallasobserver.com/opinion/midterm-wins-in-texas-and-kansas-show-how-religion-could-help-democrats-win-back-red-states-40738840/"
+      ],
+      "titles": [
+        "Atiku Failed To Address Northeast Road Decay As Vice President – Oshiomhole",
+        "Midterms show how religion can help Democrats win red states"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201180000"
+      ],
+      "label": "different",
+      "evidence": "Nigerian road policy criticism and US election analysis.",
+      "storylines": [
+        "atiku-northeast-roads",
+        "us-midterm-religion"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.011019
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "000017f5a5b1",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "random",
+      "urls": [
+        "https://www.forbes.com/councils/forbestechcouncil/2026/12/01/japans-approach-how-physical-ai-is-reshaping-sovereign-ai-infrastructure/",
+        "https://www.vanguardngr.com/2026/12/offa-robbery-saraki-ahmeds-trial-cant-commence-until-jurisdiction-issue-decided-appeal-court/"
+      ],
+      "titles": [
+        "How Physical AI Is Reshaping Sovereign AI Infrastructure",
+        "Offa robbery: Saraki, Ahmed's trial can't commence until jurisdiction issue decided – Appeal Court"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201174500"
+      ],
+      "label": "different",
+      "evidence": "An AI infrastructure feature and a Nigerian appeal ruling.",
+      "storylines": [
+        "physical-ai-infrastructure",
+        "offa-robbery-trial"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.016785
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "00002902baf4",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "random",
+      "urls": [
+        "https://fee.org/articles/another-asian-deal-for-brussels/",
+        "https://punchng.com/photos-troops-kill-14-iswap-terrorists-recover-arms-in-borno/"
+      ],
+      "titles": [
+        "Another Asian Deal for Brussels",
+        "Troops kill 14 ISWAP terrorists, recover arms in Borno"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201174500"
+      ],
+      "label": "different",
+      "evidence": "An EU trade story and a military operation in Borno.",
+      "storylines": [
+        "brussels-asian-deal",
+        "borno-iswap-operation"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.024824
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0000562590e2",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "random",
+      "urls": [
+        "https://www.greaterbelize.com/a-piece-of-the-swing-bridge-will-live-on/",
+        "https://www.rollingstone.com/politics/politics-news/chuck-schumer-elected-senate-majority-leader-1235663675/"
+      ],
+      "titles": [
+        "A Piece of the Swing Bridge Will Live On",
+        "Chuck Schumer Elected Senate Majority Leader Over Chris Van Hollen"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201174500"
+      ],
+      "label": "different",
+      "evidence": "Bridge preservation and a US Senate leadership vote.",
+      "storylines": [
+        "swing-bridge-preservation",
+        "schumer-van-hollen-vote"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "00007ba883d0",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "random",
+      "urls": [
+        "https://www.abc12.com/news/judge-temporarily-blocks-proposal-2-enforcement-against-mackinac-center/article_772beb1b-c7e6-4d90-ae66-b46de9b6abc4.html",
+        "https://www.wlox.com/2026/12/03/make-a-wish-child-switches-tree-lights-gulfport-harbor-lights/"
+      ],
+      "titles": [
+        "Judge temporarily blocks Proposal 2 enforcement against Mackinac Center",
+        "Make-A-Wish child switches on tree lights at Gulfport Harbor Lights"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "different",
+      "evidence": "A temporary injunction and a ceremonial tree lighting.",
+      "storylines": [
+        "mackinac-proposal-two-injunction",
+        "gulfport-tree-lighting"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.016135
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0000be86b51d",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "random",
+      "urls": [
+        "https://metro.co.uk/2026/12/03/train-firm-inhumanely-culls-440-pigeons-despite-claiming-doesnt-lethal-bird-control-29832236/",
+        "https://www.hindustantimes.com/world-news/japan-vows-vigilance-as-beijing-flies-combat-readiness-patrols-over-east-china-sea-101796269788650.html"
+      ],
+      "titles": [
+        "Train firm 'inhumanely' culls 440 pigeons despite claiming it doesn't do 'lethal bird control' | News UK",
+        "Japan vows vigilance as Beijing flies combat-readiness patrols over East China Sea"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203063000"
+      ],
+      "label": "different",
+      "evidence": "A British rail company's bird cull and a Japanese response to Chinese air patrols.",
+      "storylines": [
+        "uk-pigeon-cull",
+        "east-china-sea-patrols"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.054002
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0001532e6578",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "random",
+      "urls": [
+        "https://www.cityam.com/how-are-posh-people-prepping-for-doomsday/",
+        "https://www.hurriyetdailynews.com/trump-asks-allies-about-possible-replacements-for-hegseth-report-230100"
+      ],
+      "titles": [
+        "How are posh people prepping for doomsday?",
+        "Trump asks allies about possible replacements for Hegseth: Report"
+      ],
+      "slots": [
+        "20261203061500",
+        "20261203063000"
+      ],
+      "label": "different",
+      "evidence": "Disaster preparations by wealthy people and US cabinet replacement deliberations.",
+      "storylines": [
+        "wealthy-doomsday-prepping",
+        "hegseth-replacement-talks"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.066667,
+        "token_tfidf": 0.043619,
+        "trigram_tfidf": 0.089925
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0001a6a97640",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "random",
+      "urls": [
+        "https://www.enca.com/news-top-stories/mkhwanazi-lerutla-could-walk-free-state-faces-evidence-deadline",
+        "https://www.rappler.com/world/us-canada/us-detains-channel-one-russia-journalist-mikhail-akinchenko/"
+      ],
+      "titles": [
+        "Mkhwanazi, Lerutla could walk free as state faces evidence deadline",
+        "US detains Channel One journalist, Russian embassy says"
+      ],
+      "slots": [
+        "20261203061500",
+        "20261203061500"
+      ],
+      "label": "different",
+      "evidence": "A South African evidence deadline and a journalist detention.",
+      "storylines": [
+        "mkhwanazi-lerutla-case",
+        "channel-one-journalist-detained"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.017239
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0003b579e2e6",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://foxbaltimore.com/news/bmore-lifestyle/lemme-tell-you-holiday-inflatables-kids-savings-in-store-vs-online",
+        "https://www.chronicle.lu/category/living-in-luxembourg/64987-lidl-to-open-its-largest-store-in-luxembourg-in-petange"
+      ],
+      "titles": [
+        "LEMME TELL YOU | Holiday inflatables? Kids & savings; In-store vs. online",
+        "Lidl to Open Its Largest Store in Luxembourg in Pétange"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201180000"
+      ],
+      "label": "different",
+      "evidence": "A general consumer column and a new Luxembourg store.",
+      "storylines": [
+        "holiday-shopping-column",
+        "lidl-petange-store"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.111111,
+        "token_tfidf": 0.050749,
+        "trigram_tfidf": 0.100075
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0008bf8e5a2c",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://www.independent.co.uk/news/uk/home-news/poundland-closing-down-gordon-brothers-b3095569.html",
+        "https://www.perthnow.com.au/news/world/australians-see-us-as-less-reliable-in-face-of-china-threat-c-23248187"
+      ],
+      "titles": [
+        "Poundland's US owners recalled to Parliament to face MPs' questions",
+        "Australians see US as less reliable in face of China threat"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203060000"
+      ],
+      "label": "different",
+      "evidence": "A UK parliamentary hearing and an Australian opinion survey.",
+      "storylines": [
+        "poundland-parliament-hearing",
+        "australia-us-reliability-poll"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.105263,
+        "token_tfidf": 0.250637,
+        "trigram_tfidf": 0.151357
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "000b83690d97",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://www.express.co.uk/news/politics/2270864/nigel-farage-prince-harry-royal-family",
+        "https://www.midweekherald.co.uk/news/26778500.exeter-researchers-call-tougher-data-centre-planning-rules/"
+      ],
+      "titles": [
+        "Nigel Farage issues bombshell call for Prince Harry to return as working royal",
+        "Exeter researchers call for tougher data centre planning rules"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201174500"
+      ],
+      "label": "different",
+      "evidence": "An appeal for Prince Harry to return to public duties and university planning advocacy.",
+      "storylines": [
+        "farage-prince-harry-call",
+        "exeter-data-centre-rules"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.1,
+        "token_tfidf": 0.141037,
+        "trigram_tfidf": 0.141654
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "001049314e2a",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://amsterdamnews.com/news/2026/12/03/new-yorkers-pay-the-most-in-the-nation-for-health-insurance-comptroller-finds/",
+        "https://www.newsandstar.co.uk/news/26781685.details-revealed-whitehaven-new-years-eve-dip-2026/"
+      ],
+      "titles": [
+        "New Yorkers pay the most in the nation for health insurance, Comptroller finds",
+        "Details revealed for Whitehaven New Year's Eve Dip 2026"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "different",
+      "evidence": "New York insurance costs and a UK holiday event announcement.",
+      "storylines": [
+        "new-york-health-premiums",
+        "whitehaven-new-year-dip"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.1,
+        "token_tfidf": 0.093253,
+        "trigram_tfidf": 0.100634
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0017c96918a1",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://bdnews24.com/bangladesh/ex4x2js7s9",
+        "https://www.abc.net.au/news/2026-12-03/qld-robert-crawford-murder-trial-evidence-released/107456408"
+      ],
+      "titles": [
+        "Former soldier arrested in Kuwait over Tonu 'murder'",
+        "Court releases evidence from murder trial of former RAAF pilot Robert Crawford"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203063000"
+      ],
+      "label": "different",
+      "evidence": "Different people, procedural steps and jurisdictions in two homicide cases.",
+      "storylines": [
+        "tonu-murder-arrest",
+        "robert-crawford-trial"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.111111,
+        "token_tfidf": 0.352957,
+        "trigram_tfidf": 0.201043
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0027a448db2c",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://www.portnews.com.au/story/9402928/australians-find-out-what-struck-a-chord-in-2026/",
+        "https://www.themarysue.com/kentucky-woman-says-a-goodwill-shopper-spent-30-minutes-in-a-dressing-room-with-a-5-item-limit-then-saw-how-much-she-brought-ive-been-patient/"
+      ],
+      "titles": [
+        "Australians find out what struck a chord in 2026",
+        "How long can you stay in a Goodwill dressing room?"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203061500"
+      ],
+      "label": "different",
+      "evidence": "A year-end music story and a retail fitting-room question.",
+      "storylines": [
+        "australia-2026-music",
+        "goodwill-dressing-rooms"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.117647,
+        "token_tfidf": 0.092612,
+        "trigram_tfidf": 0.033015
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "003d68ea428e",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://organiser.org/2026/12/01/430139/international/pakistan-christian-sentenced-to-death-over-workplace-blasphemy-us-advocacy-group-flags-rising-minority-persecution/",
+        "https://www.rediff.com/news/report/suspected-goat-thief-beaten-to-death-by-mob-in-assam/20261201.htm"
+      ],
+      "titles": [
+        "Pakistan: Christian sentenced to death over workplace blasphemy",
+        "Assam Mob Lynching: Suspected Goat Thief Beaten To Death, Police Investigate"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201180000"
+      ],
+      "label": "different",
+      "evidence": "A Pakistani court sentence and an alleged mob killing in Assam.",
+      "storylines": [
+        "pakistan-blasphemy-sentence",
+        "assam-goat-theft-lynching"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.117647,
+        "token_tfidf": 0.195922,
+        "trigram_tfidf": 0.131989
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "004bb7879280",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "moderate_token_overlap",
+      "urls": [
+        "https://www.geo.tv/latest/693371-minister-says-pml-n-yet-to-formally-discuss-new-provinces-with-ppp",
+        "https://www.hertsad.co.uk/news/26778613.new-owners-pledge-support-albert-bygrave-retail-park/"
+      ],
+      "titles": [
+        "Minister says PML-N yet to formally discuss new provinces with PPP",
+        "New owners pledge to support Albert Bygrave Retail Park"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201180000"
+      ],
+      "label": "different",
+      "evidence": "Provincial boundary discussions and a retail-park ownership pledge.",
+      "storylines": [
+        "pakistan-new-provinces",
+        "albert-bygrave-retail-park"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.105263,
+        "token_tfidf": 0.104808,
+        "trigram_tfidf": 0.049762
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0285b78cb324",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://dominicanrepublicpost.com/intolerable-settler-attacks-on-west-bank-churches-prompt-condemnations/",
+        "https://www.aljazeera.com/news/2026/12/1/intolerable-settler-attacks-on-west-bank-churches-prompt-condemnations"
+      ],
+      "titles": [
+        "'Intolerable': Settler attacks on West Bank churches prompt condemnations - Dominican Republic Post – Caribbean News, Business, Travel & Culture",
+        "Israeli settler attacks on West Bank churches draw global outrage | Israel-Palestine conflict News"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201181500"
+      ],
+      "label": "same",
+      "evidence": "Both report condemnation of the same set of West Bank settler attacks targeting churches.",
+      "storylines": [
+        "west-bank-churches-settler-attacks"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.291667,
+        "token_tfidf": 0.442545,
+        "trigram_tfidf": 0.358426
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "050b2afe5658",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.newindianexpress.com/world/2026/Dec/03/sheikh-hasina-rules-out-december-16-return-plans-to-go-back-before-december-31",
+        "https://www.rozanaspokesman.com/news/world/031226/hasina-says-she-wont-return-to-bangladesh-on-december-16-plans-homec.html"
+      ],
+      "titles": [
+        "Sheikh Hasina rules out December 16 return, plans to go back before December 31",
+        "Sheikh Hasina Won't Return on Dec 16, Plans to Go Back Before Month-End"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203060000"
+      ],
+      "label": "same",
+      "evidence": "Both describe Hasina ruling out a December 16 return and planning a return before month-end.",
+      "storylines": [
+        "hasina-bangladesh-return"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.473684,
+        "token_tfidf": 0.535295,
+        "trigram_tfidf": 0.582443
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "05ad4e83cf70",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.odt.co.nz/news/world/british-screen-giant-michael-caine-dies-at-93-y23z4thc",
+        "https://www.thehindu.com/entertainment/michael-caine-the-cockney-who-conquered-hollywood-dies-at-93/article71766637.ece"
+      ],
+      "titles": [
+        "British screen giant Michael Caine dies at 93",
+        "Michael Caine, the Cockney who conquered Hollywood, dies at 93"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201181500"
+      ],
+      "label": "same",
+      "evidence": "Both report Michael Caine's death at age 93.",
+      "storylines": [
+        "michael-caine-death-report"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.384615,
+        "token_tfidf": 0.544108,
+        "trigram_tfidf": 0.453904
+      },
+      "observed_gsg_score": 0.89
+    },
+    {
+      "id": "071ddefe2d6a",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.middleeasteye.net/live-blog/live-blog-update/us-group-urges-icc-seek-trump-and-rubio-arrest-warrants-over-israels",
+        "https://www.thedailybeast.com/trumps-latest-attempt-to-rebrand-kennedy-center-exposed"
+      ],
+      "titles": [
+        "US group urges ICC to seek Trump and Rubio arrest warrants over Israel's crimes and court sanctions",
+        "Trump's Latest Attempt to Rebrand Kennedy Center Exposed"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201180000"
+      ],
+      "label": "different",
+      "evidence": "A group's warrant request and an arts institution rebranding story.",
+      "storylines": [
+        "icc-warrant-advocacy",
+        "kennedy-center-rebranding"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.130435,
+        "token_tfidf": 0.121225,
+        "trigram_tfidf": 0.115702
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "075a5574d3a9",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "equal_title",
+      "urls": [
+        "https://www.kpax.com/news/montana-news/family-shares-update-on-19-year-old-dawson-hoaglin-after-severe-bear-attack-near-gardiner",
+        "https://www.ktvh.com/news/montana-news/family-shares-update-on-19-year-old-dawson-hoaglin-after-severe-bear-attack-near-gardiner"
+      ],
+      "titles": [
+        "Family shares update on Dawson Hoaglin after severe bear attack near Gardiner",
+        "Family shares update on Dawson Hoaglin after severe bear attack near Gardiner"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201174500"
+      ],
+      "label": "same",
+      "evidence": "The same family update on the named person injured near Gardiner.",
+      "storylines": [
+        "dawson-hoaglin-bear-attack-update"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "07ac33a1b9e2",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.hindustantimes.com/world-news/us-news/17-indian-fishermen-arrested-by-sri-lankan-navy-for-illegal-fishing-101796273275538.html",
+        "https://www.thehindu.com/news/national/tamil-nadu/24-tamil-nadu-karaikal-fishermen-arrested-by-sri-lankan-navy/article71772021.ece"
+      ],
+      "titles": [
+        "17 Indian fishermen arrested by Sri Lankan Navy for illegal fishing",
+        "24 Tamil Nadu, Karaikal fishermen arrested by Sri Lankan Navy"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203063000"
+      ],
+      "label": "uncertain",
+      "evidence": "The navy and general conduct match, but the counts differ and neither headline establishes whether these are overlapping arrests.",
+      "storylines": [
+        "sri-lanka-fishermen-arrests"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.4,
+        "token_tfidf": 0.650653,
+        "trigram_tfidf": 0.606911
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "088c2dda2ad2",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.lawofficer.com/fairfax-county-police-chief-kevin-davis-retire/",
+        "https://www.wapt.com/article/lee-barnes-white-house-christmas-decorations/74577887"
+      ],
+      "titles": [
+        "Fairfax County Police Chief Kevin Davis to Retire and Lead HEROES Inc.",
+        "Mississippi woman joins White House Christmas decorations"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201174500"
+      ],
+      "label": "different",
+      "evidence": "A police chief's retirement and a Christmas decorating story.",
+      "storylines": [
+        "fairfax-police-chief-retirement",
+        "white-house-decorations"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.017482
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "0b7ccd424fdf",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "equal_title",
+      "urls": [
+        "https://www.middleeasteye.net/live-blog/live-blog-update/uk-military-aircraft-and-drone-related-exports-uae-soared-after-start",
+        "https://www.middleeasteye.net/news/uk-military-aircraft-and-drone-related-exports-uae-soared-after-start-sudan-war"
+      ],
+      "titles": [
+        "UK military aircraft and drone-related exports to UAE soared after start of Sudan war",
+        "UK military aircraft and drone-related exports to UAE soared after start of Sudan war"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201180000"
+      ],
+      "label": "excluded",
+      "evidence": "The earlier evaluation covered the UAE's role in the same Sudan conflict. These matching titles discuss a distinct arms export report.",
+      "storylines": [
+        "uae-role-in-sudan-war"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 1,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "0e9bb34a774a",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "equal_title",
+      "urls": [
+        "https://www.whmi.com/news/fox/decorated-nypd-detective-killed-heading-home-work-truck-driver-charged",
+        "https://www.whmi.com/news/fox/mamdani-faces-scrutiny-plan-expand-program-paying-families-house-released-inmates"
+      ],
+      "titles": [
+        "Radio Station WHMI 93.5 FM — Livingston County Michigan News, Weather, Traffic, Sports, School Updates, and the Best Classic Hit",
+        "Radio Station WHMI 93.5 FM — Livingston County Michigan News, Weather, Traffic, Sports, School Updates, and the Best Classic Hit"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203060000"
+      ],
+      "label": "uncertain",
+      "evidence": "Both titles are the station's site description and provide no article-specific information.",
+      "storylines": [
+        "whmi-site-title"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 1,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "1550756cceff",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.hindustantimes.com/world-news/over-400-000-malaysian-students-to-sit-for-national-secondary-school-re-exam-after-paper-leak-101796275922358.html",
+        "https://www.thestar.com.my/news/nation/2026/12/03/spm-resits-necessary-owing-to-extent-of-leaks-says-saifuddin"
+      ],
+      "titles": [
+        "Over 400,000 Malaysian students to sit for national secondary school re-exam after paper leak",
+        "SPM resits necessary owing to extent of leaks, says Saifuddin"
+      ],
+      "slots": [
+        "20261203061500",
+        "20261203061500"
+      ],
+      "label": "same",
+      "evidence": "Both cover the Malaysian national secondary school exam resits following the paper leak.",
+      "storylines": [
+        "malaysia-spm-resits"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.04,
+        "token_tfidf": 0.029381,
+        "trigram_tfidf": 0.114178
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "15da709d19c5",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://pagesix.com/2026/12/01/celebrity-news/natalie-portman-wears-ring-on-that-finger-weeks-after-giving-birth-to-first-child-with-boyfriend-tanguy-destable/",
+        "https://www.islands.com/2327334/amberieu-en-bugey-between-lyon-geneva-lesser-known-escape-mountain-views-castle-ruins-blue-lake/"
+      ],
+      "titles": [
+        "Natalie Portman wears ring on that finger — weeks after giving birth to first child with boyfriend Tanguy Destable",
+        "Between Lyon And Geneva Is A Lesser-Known Escape With Mountain Views, Castle Ruins, And A Gorgeous Lake"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201174500"
+      ],
+      "label": "different",
+      "evidence": "Celebrity coverage and a travel feature.",
+      "storylines": [
+        "natalie-portman-ring",
+        "lyon-geneva-travel"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.030303,
+        "token_tfidf": 0.051856,
+        "trigram_tfidf": 0.063123
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "16498453a524",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.bbc.co.uk/news/articles/cxj0514zge6yo",
+        "https://www.thehindu.com/news/international/russian-day-time-missile-strikes-on-kyiv-kill-at-least-five/article71766601.ece"
+      ],
+      "titles": [
+        "Russia strikes key Ukrainian bridge in major daytime attack",
+        "Russian day-time missile strikes on Kyiv kill at least five"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201174500"
+      ],
+      "label": "uncertain",
+      "evidence": "The common daytime timing does not establish whether a bridge strike and strikes on Kyiv were part of one reported attack.",
+      "storylines": [
+        "russia-ukraine-air-campaign"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.052632,
+        "token_tfidf": 0.152584,
+        "trigram_tfidf": 0.325731
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "1c13cb297ad9",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.asianage.com/world/neighbours/sheikh-hasina-defers-bangladesh-return-to-dec-31-amid-extradition-row-2010300",
+        "https://www.samaa.tv/2087361458-bangladesh-s-ex-pm-hasina-defers-planned-homecoming"
+      ],
+      "titles": [
+        "Sheikh Hasina Defers Bangladesh Return to Dec 31 Amid Extradition Row",
+        "Sheikh Hasina delays Bangladesh return till Dec 31"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "same",
+      "evidence": "Both report Sheikh Hasina deferring a return to Bangladesh until the end of December.",
+      "storylines": [
+        "hasina-bangladesh-return"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.461538,
+        "token_tfidf": 0.722867,
+        "trigram_tfidf": 0.706142
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "1ff7776bb95f",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://www.clactonandfrintongazette.co.uk/news/26779189.mans-barrage-homophobic-abuse-stansted-airport/",
+        "https://www.gazette-news.co.uk/news/26779189.mans-barrage-homophobic-abuse-stansted-airport/"
+      ],
+      "titles": [
+        "Man's barrage of homophobic abuse at Stansted Airport | Clacton and Frinton Gazette",
+        "Man's barrage of homophobic abuse at Stansted Airport"
+      ],
+      "slots": [
+        "20261203061500",
+        "20261203060000"
+      ],
+      "label": "same",
+      "evidence": "Matching specific headlines about the same alleged abuse at Stansted Airport.",
+      "storylines": [
+        "stansted-homophobic-abuse"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.692308,
+        "token_tfidf": 0.805008,
+        "trigram_tfidf": 0.797795
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "2183f6ceab5d",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "equal_title",
+      "urls": [
+        "https://bdnews24.com/world/europe/xrszb3cyp4",
+        "https://www.samaa.tv/2087361456-german-embassy-damaged-as-russia-pounds-ukraine-killing-at-least-21"
+      ],
+      "titles": [
+        "German Embassy damaged as Russia pounds Ukraine, killing at least 21",
+        "German embassy damaged as Russia pounds Ukraine, killing at least 21"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "same",
+      "evidence": "Identical embassy damage and death toll in the same reported attack.",
+      "storylines": [
+        "russia-ukraine-air-campaign"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "2626d55ae293",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://panow.com/2026/12/01/trump-says-he-and-israeli-opposition-leader-eisenkot-are-on-the-same-wavelength-on-iran/",
+        "https://www.arabnews.com/world/trump-says-he-and-israeli-opposition-leader-eisenkot-are-on-the-same-wavelength-on-iran-3014696"
+      ],
+      "titles": [
+        "Trump says he and Israeli opposition leader Eisenkot are on the 'same wavelength' on Iran",
+        "Arab News | Trump says he and Israeli opposition leader Eisenkot are on the 'same wavelength' on Iran"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201180000"
+      ],
+      "label": "excluded",
+      "evidence": "The matching reports cover Trump's relationship with Eisenkot and overlap with a continuing political story in development.",
+      "storylines": [
+        "eisenkot-netanyahu-succession"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.875,
+        "token_tfidf": 0.939558,
+        "trigram_tfidf": 0.950182
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "2c9869d60aa6",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://www.christianpost.com/voices/spain-kicks-out-snchezs-socialists-what-it-means-for-the-west.html",
+        "https://www.samaa.tv/2087361461-iran-threatens-regional-oil-terminals-if-its-energy-sites-attacked"
+      ],
+      "titles": [
+        "Spain kicks out Sánchez's socialists: What it means for the West",
+        "Iran threatens regional oil terminals if its energy sites attacked"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "different",
+      "evidence": "Spanish election commentary and an Iranian warning about oil terminal attacks.",
+      "storylines": [
+        "spain-socialists-election",
+        "iran-oil-terminal-threat"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.038986
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "32931454ce6b",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "equal_title",
+      "urls": [
+        "https://www.oskaloosa.com/news/national_news/france-seeks-answers-over-15-french-nationals-detained-in-congo/article_f40709ba-40b1-5bfb-bf86-4c42e732ed46.html",
+        "https://www.thepeterboroughexaminer.com/business/france-seeks-answers-over-15-french-nationals-detained-in-congo/article_d2d6a30e-7a68-532f-9648-90fbdf1595b4.html"
+      ],
+      "titles": [
+        "France seeks answers over 15 French nationals detained in Congo",
+        "France seeks answers over 15 French nationals detained in Congo"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201174500"
+      ],
+      "label": "same",
+      "evidence": "Both report the French government's response to 15 nationals detained in Congo.",
+      "storylines": [
+        "france-nationals-detained-congo"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "383d70f22ea6",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://globalnews.ca/news/12173777/new-brunswick-manslaughter-evidence-missing/",
+        "https://www.winnipegfreepress.com/uncategorized/2026/12/01/new-brunswick-man-changes-plea-to-manslaughter-after-police-evidence-goes-missing"
+      ],
+      "titles": [
+        "New Brunswick man changes plea to manslaughter after police evidence goes missing - New Brunswick",
+        "New Brunswick man changes plea to manslaughter after police evidence goes missing – Winnipeg Free Press"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201181500"
+      ],
+      "label": "same",
+      "evidence": "Both report the same plea change following missing evidence in a New Brunswick case.",
+      "storylines": [
+        "new-brunswick-manslaughter-plea"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.8,
+        "token_tfidf": 0.816969,
+        "trigram_tfidf": 0.826329
+      },
+      "observed_gsg_score": 0.9
+    },
+    {
+      "id": "3df5dd4cb006",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://cyprus-mail.com/2026/12/03/us-lawmakers-question-nvidias-export-control-oversight-after-lawyer-interview",
+        "https://links.org.au/it-indeed-very-essence-imperialist-states-be-predatory"
+      ],
+      "titles": [
+        "Nvidia export controls questioned after lawyer interview",
+        "'It is indeed the very essence of imperialist states to be predatory'"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203061500"
+      ],
+      "label": "excluded",
+      "evidence": "Nvidia export-control scrutiny appeared in the prior evaluation's continuing Nvidia political story.",
+      "storylines": [
+        "nvidia-export-controls",
+        "imperialism-commentary"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.009781
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "45bba18dd112",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://amsterdamnews.com/news/2026/12/03/bon-appetit-live-let-me-cook/",
+        "https://news.mongabay.com/short-article/2026/12/26-rare-turtles-representing-10-of-species-population-seized-at-dutch-airport/"
+      ],
+      "titles": [
+        "Bon Appétit LIVE! Let me cook!",
+        "26 rare turtles, representing 10% of species' population, seized at Dutch airport"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "different",
+      "evidence": "A cooking feature and a seizure of rare turtles at an airport.",
+      "storylines": [
+        "bon-appetit-live",
+        "dutch-airport-turtle-seizure"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.0,
+        "token_tfidf": 0.0,
+        "trigram_tfidf": 0.005245
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "475875adf1a5",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "equal_title",
+      "urls": [
+        "https://www.fortmorgantimes.com/2026/12/01/alaska-thawing-permafrost-denali/",
+        "https://www.orlandosentinel.com/2026/12/01/alaska-thawing-permafrost-denali/"
+      ],
+      "titles": [
+        "Alaska's thawing ground is becoming a multibillion-dollar problem",
+        "Alaska's thawing ground is becoming a multibillion-dollar problem"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201180000"
+      ],
+      "label": "uncertain",
+      "evidence": "Identical feature titles describe broad costs and provide no discrete occurrence.",
+      "storylines": [
+        "alaska-permafrost-costs"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "4bff5cf107f2",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://panow.com/2026/12/01/schumer-is-reelected-democratic-leader-defeating-an-insurgent-challenge-from-van-hollen/",
+        "https://wtop.com/us-politics/2026/12/schumer-and-van-hollen-are-facing-off-in-a-vote-to-become-senate-democratic-leader/"
+      ],
+      "titles": [
+        "Schumer is reelected Democratic leader, defeating an insurgent challenge from Van Hollen",
+        "Schumer is reelected Democratic leader, defeating an insurgent challenge from Van Hollen – WTOP News"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201174500"
+      ],
+      "label": "same",
+      "evidence": "Both report Schumer winning the same leadership vote against Van Hollen.",
+      "storylines": [
+        "schumer-van-hollen-vote"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.857143,
+        "token_tfidf": 0.958813,
+        "trigram_tfidf": 0.955262
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "5acf61a5feb9",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://bdnews24.com/world/asia-pacific/2p7z7kutnr",
+        "https://www.hindustantimes.com/world-news/ahead-of-bondi-beach-attack-anniversary-sydney-jewish-community-grapples-with-trauma-and-grief-101796270477190.html"
+      ],
+      "titles": [
+        "'We have to run.' Survivors recall Bondi Beach attack ahead of first anniversary",
+        "Ahead of Bondi beach attack anniversary, Sydney's Jewish community grapples with trauma and grief"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "same",
+      "evidence": "Both are retrospectives centered on the same named attack on its first anniversary.",
+      "storylines": [
+        "bondi-beach-attack-anniversary"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.272727,
+        "token_tfidf": 0.60012,
+        "trigram_tfidf": 0.448634
+      },
+      "observed_gsg_score": 0.84
+    },
+    {
+      "id": "6407cfdc0a7c",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.straitstimes.com/world/europe/former-gambian-minister-jailed-for-life-by-swiss-court-for-crimes-against-humanity",
+        "https://www.swissinfo.ch/eng/foreign-affairs/swiss-court-jails-former-gambian-minister-for-life-over-crimes-against-humanity/92468841"
+      ],
+      "titles": [
+        "Former Gambian minister jailed for life by Swiss court for crimes against humanity",
+        "Swiss court jails former Gambian minister for life over crimes against humanity"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201174500"
+      ],
+      "label": "same",
+      "evidence": "Both report the Swiss court's life sentence for the former Gambian minister for the same crime.",
+      "storylines": [
+        "gambian-minister-swiss-sentence"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.714286,
+        "token_tfidf": 0.86985,
+        "trigram_tfidf": 0.882961
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "6c6361782026",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "equal_title",
+      "urls": [
+        "https://aninews.in/news/national/politics/tamil-nadu-seeks-two-new-airports-near-chennai-more-international-flights-tn-minister-meets-union-civil-aviation-minister-kinjarapu-naidu20261203110539/",
+        "https://news.webindia123.com/news/Articles/India/20261203/4527665.html"
+      ],
+      "titles": [
+        "Tamil Nadu seeks two new airports near Chennai, more international flights: TN Minister meets Union Civil Aviation Minister Kinjarapu Naidu",
+        "Tamil Nadu seeks two new airports near Chennai, more international flights: TN Minister meets Union Civil Aviation Minister Kinjarapu Naidu"
+      ],
+      "slots": [
+        "20261203061500",
+        "20261203063000"
+      ],
+      "label": "same",
+      "evidence": "The same Tamil Nadu request for two airports made to the named aviation minister.",
+      "storylines": [
+        "tamil-nadu-airport-request"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "6e8b821cd8b7",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://economictimes.indiatimes.com/news/new-updates/cat-2026-answer-key-to-be-out-today-at-iimcat-ac-in-check-response-sheet-objection-dates-and-download-steps/articleshow/136403593.cms",
+        "https://www.moneycontrol.com/education/cat-2026-answer-key-out-today-iim-indore-to-release-provisional-answer-key-today-check-response-sheet-objection-dates-and-how-to-download-article-14094636.html"
+      ],
+      "titles": [
+        "CAT 2026 answer key to be out today at iimcat.ac.in: Check response sheet, objection dates and download steps",
+        "CAT 2026 Answer Key OUT Today: IIM Indore to release provisional answer key today; check response sheet, objection dates and how to download"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203063000"
+      ],
+      "label": "same",
+      "evidence": "The same CAT 2026 provisional answer-key release with matching objection details.",
+      "storylines": [
+        "cat-2026-answer-key"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.56,
+        "token_tfidf": 0.713499,
+        "trigram_tfidf": 0.738824
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "77205b1bfbf6",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "same_event_code_place_and_actor",
+      "urls": [
+        "https://bdnews24.com/world/xqw2qnvroe",
+        "https://www.latintimes.com/us-warns-companies-rising-legal-risks-china-602076"
+      ],
+      "titles": [
+        "US is not inviting IMF, World Bank heads to G20 summit, Bloomberg News reports",
+        "Ahead of Trump-Xi Summit, U.S. Warns Firms Six Chinese Decrees Turn Routine Business Into Legal Liabilities"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203061500"
+      ],
+      "label": "different",
+      "evidence": "Two different US government announcements about separate international meetings.",
+      "storylines": [
+        "g20-imf-world-bank-invitations",
+        "trump-xi-us-firm-warning"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.032258,
+        "token_tfidf": 0.120518,
+        "trigram_tfidf": 0.127372
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "775972f0b171",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://aninews.in/news/business/rohit-bhagat-named-flipkart-group-executive-chair-and-ceo-to-take-charge-in-february-202720261203110621/",
+        "https://www.adgully.com/post/24649/rohit-bhagat-named-executive-chair-and-ceo-of-flipkart-group"
+      ],
+      "titles": [
+        "Rohit Bhagat named Flipkart Group Executive Chair and CEO, to take charge in February 2027",
+        "Rohit Bhagat named Executive Chair and CEO of Flipkart Group"
+      ],
+      "slots": [
+        "20261203061500",
+        "20261203060000"
+      ],
+      "label": "same",
+      "evidence": "The same Rohit Bhagat appointment to the top Flipkart Group posts.",
+      "storylines": [
+        "flipkart-rohit-bhagat-appointment"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.5625,
+        "token_tfidf": 0.700462,
+        "trigram_tfidf": 0.765435
+      },
+      "observed_gsg_score": 0.49
+    },
+    {
+      "id": "7ed884535db0",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "equal_title",
+      "urls": [
+        "https://aninews.in/news/world/us/president-negotiated-with-jensen-over-cut-of-chip-sales-to-china-us-house-committee-reveals-startling-claim-from-nvidia-counsel-testimony20261203102850/",
+        "https://news.webindia123.com/news/Articles/World/20261203/4527653.html"
+      ],
+      "titles": [
+        "\"President negotiated with Jensen over cut of chip sales to China:\" US House committee reveals startling claim from Nvidia counsel testimony",
+        "\"President negotiated with Jensen over cut of chip sales to China:\" US House committee reveals startling claim from Nvidia counsel testimony"
+      ],
+      "slots": [
+        "20261203061500",
+        "20261203063000"
+      ],
+      "label": "excluded",
+      "evidence": "Matching testimony headlines about Nvidia chip sales controls overlap with the earlier Nvidia political challenge.",
+      "storylines": [
+        "nvidia-export-controls"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 1,
+        "same_host_and_title": 0,
+        "token_jaccard": 1.0,
+        "token_tfidf": 1.0,
+        "trigram_tfidf": 1.0
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "9b2cb1311650",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://www.newindianexpress.com/cities/delhi/2026/Dec/03/delhi-police-files-two-firs-over-traitor-graffiti-at-dmk-mps-kanimozhi-a-rajas-residences",
+        "https://www.thehindu.com/news/cities/Delhi/delhi-police-files-two-firs-over-gaddar-graffiti-at-residences-of-dmk-mps-kanimozhi-raja/article71772055.ece"
+      ],
+      "titles": [
+        "Delhi Police files two FIRs over 'traitor' graffiti at DMK MPs Kanimozhi, A Raja's residences",
+        "Delhi Police files two FIRs over 'gaddar' graffiti at residences of DMK MPs Kanimozhi, Raja"
+      ],
+      "slots": [
+        "20261203063000",
+        "20261203063000"
+      ],
+      "label": "excluded",
+      "evidence": "The matching complaint filings continue the same graffiti incident already inspected in the earlier sample.",
+      "storylines": [
+        "delhi-dmk-graffiti-cases"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.722222,
+        "token_tfidf": 0.947831,
+        "trigram_tfidf": 0.868663
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "9c065ec71f2f",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://www.brandonsun.com/national/2026/12/01/fewer-canadians-watching-ukraine-war-closely-but-support-for-kyiv-still-high-poll",
+        "https://www.thepeterboroughexaminer.com/news/canada/fewer-canadians-watching-ukraine-war-closely-but-support-for-kyiv-still-high-poll/article_3e2dfcaf-eceb-5395-a5ea-badab3d0b5a5.html"
+      ],
+      "titles": [
+        "Fewer Canadians watching Ukraine war closely but support for Kyiv still high: poll – Brandon Sun",
+        "Fewer Canadians watching Ukraine war closely but support for Kyiv still high: poll"
+      ],
+      "slots": [
+        "20261201180000",
+        "20261201174500"
+      ],
+      "label": "same",
+      "evidence": "Both report the Canadian poll's same Ukraine attention and support findings.",
+      "storylines": [
+        "canada-ukraine-support-poll"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.866667,
+        "token_tfidf": 0.901179,
+        "trigram_tfidf": 0.944761
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "ca24f98464fd",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://mymotherlode.com/news/national/11355133/trump-says-he-and-israeli-opposition-leader-eisenkot-are-on-the-same-wavelength-on-iran.html",
+        "https://www.brandonsun.com/world/2026/12/01/trump-says-he-and-israeli-opposition-leader-eisenkot-are-on-the-same-wavelength-on-iran"
+      ],
+      "titles": [
+        "Trump says he and Israeli opposition leader Eisenkot are on the 'same wavelength' on Iran",
+        "Trump says he and Israeli opposition leader Eisenkot are on the 'same wavelength' on Iran – Brandon Sun"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201180000"
+      ],
+      "label": "excluded",
+      "evidence": "The matching reports cover Trump's relationship with Eisenkot and overlap with a continuing political story in development.",
+      "storylines": [
+        "eisenkot-netanyahu-succession"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.875,
+        "token_tfidf": 0.894385,
+        "trigram_tfidf": 0.942383
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "d0ed1fc31382",
+      "split": "holdout",
+      "window": "20261203061500",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://www.dw.com/en/us-court-clears-way-for-nidal-hasans-execution-by-firing-squad/a-80125184",
+        "https://www.freepressjournal.in/world/us-court-clears-way-for-nidal-hasans-firing-squad-execution-over-2009-fort-hood-shooting-that-killed-13-people"
+      ],
+      "titles": [
+        "US court clears way for Nidal Hasan's firing squad execution",
+        "US Court Clears Way For Nidal Hasan's Firing Squad Execution Over 2009 Fort Hood Shooting That Killed 13 People"
+      ],
+      "slots": [
+        "20261203060000",
+        "20261203063000"
+      ],
+      "label": "excluded",
+      "evidence": "The previous evaluation inspected the same proceeding for the Fort Hood shooter's execution.",
+      "storylines": [
+        "nidal-hasan-execution"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.55,
+        "token_tfidf": 0.719153,
+        "trigram_tfidf": 0.750543
+      },
+      "observed_gsg_score": null
+    },
+    {
+      "id": "dcb660c665c0",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "token_neighbors",
+      "urls": [
+        "https://www.aol.co.uk/articles/ghastly-eyesore-o-paulo-christmas-171809000.html",
+        "https://www.theguardian.com/world/2026/dec/01/ghastly-eyesore-sao-paulo-christmas-decorations-spark-public-outcry"
+      ],
+      "titles": [
+        "'Ghastly eyesore': São Paulo's Christmas decorations spark public outcry",
+        "'Ghastly eyesore': São Paulo's Christmas decorations spark public outcry | Brazil"
+      ],
+      "slots": [
+        "20261201174500",
+        "20261201180000"
+      ],
+      "label": "same",
+      "evidence": "The same public reaction to São Paulo's Christmas decorations.",
+      "storylines": [
+        "sao-paulo-christmas-decor-outcry"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.909091,
+        "token_tfidf": 0.872025,
+        "trigram_tfidf": 0.941933
+      },
+      "observed_gsg_score": 1.0
+    },
+    {
+      "id": "eb33d7fe92d2",
+      "split": "holdout",
+      "window": "20261201180000",
+      "stratum": "trigram_neighbors",
+      "urls": [
+        "https://panow.com/2026/12/01/feds-announce-new-inuk-first-nation-directors-for-indigenous-languages-office/",
+        "https://www.brandonsun.com/entertainment/2026/12/01/feds-announce-new-inuk-first-nation-directors-for-indigenous-languages-office"
+      ],
+      "titles": [
+        "Feds announce new Inuk, First Nation directors for Indigenous languages office",
+        "Feds announce new Inuk, First Nation directors for Indigenous languages office – Brandon Sun"
+      ],
+      "slots": [
+        "20261201181500",
+        "20261201180000"
+      ],
+      "label": "same",
+      "evidence": "Both report the same appointments to the Canadian Indigenous languages office.",
+      "storylines": [
+        "canada-indigenous-languages-directors"
+      ],
+      "scores": {
+        "exact_url": 0,
+        "exact_title": 0,
+        "same_host_and_title": 0,
+        "token_jaccard": 0.846154,
+        "token_tfidf": 0.861367,
+        "trigram_tfidf": 0.935618
+      },
+      "observed_gsg_score": null
+    }
+  ]
+}
