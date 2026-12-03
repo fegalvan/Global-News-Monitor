@@ -10,6 +10,8 @@ Caddy is the public entrance with HTTPS and response security headers. FastAPI i
 
 The [full rehearsal](V1.3_LINUX_VALIDATION.md#security-and-browser-checks) records the exact images, scanner versions and applicability notes. These are recorded scan results, not a new scan or an assessment of the Azure-managed database.
 
+The [security follow-up](V1.3_SECURITY_VALIDATION.md) records the refreshed image comparison, the runtime changes, and their validation. The [advisory inventory](V1.3_ADVISORY_INVENTORY.md) connects each finding in the rehearsal to its upstream source and the application paths that could reach it.
+
 | Image or check | Observed outcome | Next step |
 | --- | --- | --- |
 | Deployable Python backend | 0 critical; 53 high Debian package/CVE pairs across 13 advisories; no scanner-listed fixes | Check newer supported bases and distro advisories; review reachable code paths. |
@@ -18,7 +20,7 @@ The [full rehearsal](V1.3_LINUX_VALIDATION.md#security-and-browser-checks) recor
 | Git history, selected artifacts and image secrets | No detected matches in reported scans | Repeat on final images and commit; keep credentials and protected backups out of Git. |
 | npm / Python dependencies | npm audit reported zero advisories; no high or critical Python package findings in the final image scan | Recheck before rollout. |
 
-I learned that a vulnerability scanner can report a problem in a library even when the application never uses the affected part of that library. That does not mean I should ignore it, but it does mean I need to understand how it could be reached. The Caddy finding concerns untrusted RSA JWK parsing; the configured site does not accept JWKs. The backend runs without root privileges, and several flagged utilities are not used on request input. Those controls reduce exposure without fixing the packages. The web container uses the base image's root runtime inside the container with no-new-privileges; it is not a non-root container.
+I learned that a vulnerability scanner can report a problem in a library even when the application never uses the affected part of that library. That makes it important to trace how the code could be reached. The Caddy finding concerns untrusted RSA JWK parsing. The configured site has no JWK intake. The Azure Compose candidate gives the Python processes zero Linux capabilities and makes the API's root filesystem read-only. Caddy keeps its existing container user so it can read the private keys in the existing volume. It now keeps one capability for binding the web ports, with a read-only root filesystem and writable `/data` and `/config` volumes. The workers keep writable disk space for bounded temporary archive spooling.
 
 ## Before the approved v1.3 rollout
 
@@ -32,7 +34,7 @@ I learned that a vulnerability scanner can report a problem in a library even wh
 
 A web application firewall (WAF) can filter incoming web requests before they reach Caddy. Cloudflare can help with malicious requests, bots, DDoS protection and rate limiting. It cannot patch vulnerable Debian libraries, replace Caddy dependencies or update the local PostgreSQL image. These are separate kinds of security work.
 
-GNM uses an Azure-generated cloudapp.azure.com hostname, whose parent DNS zone is not under project control. Ordinary Cloudflare Free primary setup needs control of a domain and its nameservers; partial CNAME setup requires a Business or Enterprise plan and control of the relevant DNS records. The existing [feed research](V1.3_FEED_RESEARCH.md) includes the comparison. Local Codex security and Cloudflare audit skills can help review the options and findings, but they are not a deployed firewall or a package update.
+GNM uses an Azure-generated `cloudapp.azure.com` hostname. The project controls its Azure label, while Azure manages the parent DNS zone. Cloudflare Free's full setup needs control of a domain and its nameservers. Partial CNAME setup requires a Business or Enterprise plan and control of the relevant DNS records. I would keep Azure and Caddy for v1.3 and reconsider Cloudflare if the project has a domain it controls or if traffic shows recurring abuse worth addressing. [Current Cloudflare review](V1.3_CLOUDFLARE_REVIEW.md)
 
 If a separate owner-controlled domain is approved later, evaluate Free WAF and rate-limit options and origin access restrictions so clients cannot simply bypass the proxy. Verify TLS, DNS, direct-origin access, API and browser behavior, and cost before changes. No Cloudflare service, DNS change, paid resource or origin reconfiguration has been approved or enabled as part of the rehearsal.
 

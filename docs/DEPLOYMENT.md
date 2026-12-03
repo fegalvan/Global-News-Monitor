@@ -600,7 +600,7 @@ The fourth application container is optional and does not require another VM. Re
 
 ### Before an approved cutover
 
-Use the [Linux release rehearsal](V1.3_LINUX_VALIDATION.md) for the checked image inventory, local capacity evidence, and open security findings. Use the migration owner's one-off session with an explicit lock timeout. The API service's default session is read-only, including when its command is overridden.
+Use the [Linux release rehearsal](V1.3_LINUX_VALIDATION.md) for the capacity baseline and the [security follow-up](V1.3_SECURITY_VALIDATION.md) for the current image inventory and findings. Use the migration owner's one-off session with an explicit lock timeout. The API service's default database session is read-only, including when its command is overridden. The Azure overlay also makes the API and Caddy root filesystems read-only. Caddy's named certificate and configuration volumes stay writable. Preserve those volumes and verify certificate continuity when replacing the web container.
 
 1. Capture the production baseline and verify a protected backup by restoring
    it into an isolated environment. Rehearse revisions `0013_world_map`,
