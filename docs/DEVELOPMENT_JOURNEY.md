@@ -1,6 +1,6 @@
 # Building Global News Monitor
 
-I started Global News Monitor as a senior CMDA student at Virginia Tech. I wanted to use the programming, modeling, and statistics I had been studying to explore how news coverage changes across places and over time. The first version was just a Python script that printed results in my terminal. I had experience with programming, math, and data analysis through CMDA, but I had never built and deployed a live dashboard before. I wanted to make something I could actually use and share. As I kept adding to it, I ended up learning much more about databases, web development, and cloud infrastructure than I had originally planned.
+I started Global News Monitor in the second semester of my junior year as a CMDA student at Virginia Tech, and I’ve continued developing it as a senior. I wanted to use the programming, modeling, and statistics I had been studying to explore how news coverage changes across places and over time. The first version was just a Python script that printed results in my terminal. I had experience with programming, math, and data analysis through CMDA, but I had never built and deployed a live dashboard before. I wanted to make something I could actually use and share. As I kept adding to it, I ended up learning much more about databases, web development, and cloud infrastructure than I had originally planned.
 
 ## Getting the data into a form I could explore
 
