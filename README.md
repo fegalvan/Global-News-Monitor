@@ -6,6 +6,8 @@ Global News Monitor helps you see where events are being reported around the wor
 
 The public site runs v1.2.0. [v1.2.0 GitHub release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.2.0) · [v1.2 production validation](docs/V1.2_PRODUCTION_VALIDATION.md)
 
+The local v1.3 candidate adds publisher page titles, headline search within the inspected coverage, and a faster worldwide map. [Feed research](docs/V1.3_FEED_RESEARCH.md) · [Local validation](docs/V1.3_VALIDATION.md)
+
 ## What you can explore
 
 - Use the **map** or country selector to see where event records are concentrated. A country profile shows its most reported locations and opens a country-specific view of the coverage.

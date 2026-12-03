@@ -471,3 +471,11 @@ missing archive or different row leaves that context unknown. The original
 payload stays intact. If verified type `0` conflicts with stored map coordinates,
 the normalized coordinates and geolocated count are corrected together.
 [Backfill and rollback rehearsal](V1.2_QUALITY_VALIDATION.md#migration-recovery-and-archive-limits)
+
+## Page titles and worldwide map queries in the v1.3 candidate
+
+The independent article worker takes a bounded list of completed Events exports and fetches the corresponding official GKG ZIPs. It matches exact trimmed URLs seen in those Events slots and up to an hour before. A match supplies an HTML-decoded page title, an optional source language tag, and the source slot. The latest successfully matched metadata slot wins. A missing archive or failure is tracked separately and can be retried after cooldown. An absent title leaves the link and its event details available. Each article row is shared by recorded URLs with the same exact string and expires based on its last matched event export. [Feed experiments](V1.3_FEED_RESEARCH.md)
+
+Coverage first selects the newest 20,000 event records for the active window and filters, then groups exact source URLs. Headline search uses PostgreSQL's `simple` text configuration to match terms only within that slice and any selected source domain. A stored text vector avoids tokenizing every title during the request. Grouping does not join nearby stories, infer titles from URLs, or alter event analytics. The stored title is rendered as plain text. The accompanying date is the latest matching GDELT record time.
+
+For an unfiltered, two-degree worldwide view, `event_world_cells` stores event counts and exact coordinate sums by UTC hour and cell. A statement trigger applies the same changes as inserts, edits, and retention deletes. The viewport combines whole-hour cells with raw points from the at-most-two partial edge hours. Coordinate sums divided by counts preserve the original point centroid. Country or category filters, smaller or crossing viewports, and sub-hour requests use the existing point query. The compatibility analytics map retains its documented 500-cell cap and omitted count. The standalone worldwide viewport continues to return every occupied cell. [Local equivalence checks](V1.3_VALIDATION.md)

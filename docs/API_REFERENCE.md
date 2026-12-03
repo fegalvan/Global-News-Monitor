@@ -35,7 +35,7 @@ classification labels and source links as references to the reporting used by GD
 | `GET /countries` | None | Static catalogue of FIPS event geography codes |
 | `GET /country-profile` | Shared filters with a required mapped `country`, `include_sources=false` to skip domain counts | Leading location names and, by default, source domains by record count |
 | `GET /history` | Shared country and category filters and selected end | Coverage, matched comparisons, category changes, daily trend, and anomaly status |
-| `GET /coverage` | Shared filters, optional source `domain`, `order=recent` (default) or `varied` | Counts, up to eight leading domains, and up to 12 original links with GDELT record context |
+| `GET /coverage` | Shared filters, optional source `domain`, `order=recent` (default) or `varied`, v1.3 optional `q` | Counts, up to eight leading domains, and up to 12 original links with GDELT record context and optional page titles |
 | `GET /health/monitor` | None | Scheduler heartbeat, freshness, and overdue export slots |
 | `GET /freshness` | `max_age_minutes` (1–1440, default 60) | Source, ingestion, and event timestamps plus a status |
 | `GET /spikes` | Shared filters optional, `hours` (1–720, default 24) | `rows` with resolved `filters`, or `hours` in the legacy form |
@@ -43,6 +43,15 @@ classification labels and source links as references to the reporting used by GD
 
 The existing `/latest`, `/stats`, `/health`, and `/health/ready` routes retain
 their response shapes.
+
+In the v1.3 candidate, coverage articles also return nullable `title`, `language`,
+and `title_source` (`gdelt_gkg`). The optional `q` searches available titles in
+the ordinary inspected slice and selected domain, with at most 80 characters
+and ten whitespace-delimited terms. Search uses PostgreSQL's simple tokenization
+and requires all parsed terms. `search_matches` reports the number of matching
+distinct URLs before the article display limit, and is null without a query.
+Scope counts and domain breakdowns describe the inspected slice before text
+search. A blank search behaves like ordinary coverage.
 
 **Shared filters.** Pass `country` as a stored two- or three-letter GDELT
 country code, matched case-insensitively on input. GDELT event geography uses

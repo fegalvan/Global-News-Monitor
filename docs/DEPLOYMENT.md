@@ -552,3 +552,23 @@ monitors for `/` and `/api/health`; use `/api/health/ready` as an optional
 data-readiness check with a separate alert. The internal monitor returns HTTP
 200 for operational degradations and lists issues in its response. No external
 monitor was enrolled for this release. [UptimeRobot free-tier documentation](https://help.uptimerobot.com/en/articles/11604710-who-should-use-uptimerobot-s-free-plan)
+
+## Local v1.3 candidate
+
+The article worker is opt-in and independent of Events collection. On a
+confirmed local database, run one bounded pass with
+`python -m src.pipeline.article_enrichment --max-slots 4`. Use `--end` with
+a UTC timestamp to test a retained historical window. The default pass looks
+back three hours, skips completed GKG slots, and waits 30 minutes before
+retrying an unavailable or failed slot. Consult `article_enrichment_slots`
+and the worker's per-slot logs for status and match counts. A slot can have no
+matches, and GKG failure does not affect the Events checkpoint.
+
+Before any separately approved rollout, rehearse v1.3 migration and recovery,
+scan the actual deployable images, and verify restricted roles. Rolling back
+to v1.2 code can leave the additive schema in place. Downgrading revision
+`0013_world_map` removes rebuildable cell summaries, and downgrading
+`0014_article_metadata` removes rebuildable title and worker state. Preserve
+the preview data and any verification artifacts. Review GKG transfer, disk
+spooling, and the interactions between the worker, scheduled Events and
+query workloads before opting into a production schedule.
