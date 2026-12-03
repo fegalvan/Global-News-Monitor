@@ -21,5 +21,10 @@ services:
     <<: *runtime
     environment:
       DATABASE_URL: ${GNM_WRITE_DATABASE_URL:?Set the Azure ingestion database URL}
+  article_enrichment:
+    <<: *runtime
+    environment:
+      DATABASE_URL: ${GNM_ARTICLE_DATABASE_URL:-}
+      PGOPTIONS: "-c statement_timeout=8000 -c lock_timeout=500"
   web:
     <<: *runtime

@@ -5,6 +5,8 @@ from src.ingestion.dashboard_queries import EventFilters, GEOGRAPHIC_PRECISION_S
 
 RECORD_LIMIT = 20_000
 CONTEXT_POOL = 72
+PAGE_SIZE = 12
+MAX_PAGE = CONTEXT_POOL // PAGE_SIZE
 # Public HTTP(S) hostnames with ordinary URL paths. Keep the stored path, query,
 # fragment, and scheme for grouping. Do not infer titles or follow redirects.
 SOURCE_HOST = (
@@ -15,6 +17,7 @@ SOURCE_HOST = (
 
 def fetch_source_coverage(
     connection, filters: EventFilters, domain: str | None, *, order: str = "recent", search: str | None = None,
+    page: int = 1,
 ) -> dict:
     where, params = filters.where()
     varied = order == "varied" and domain is None
@@ -48,12 +51,16 @@ def fetch_source_coverage(
         ), domains AS (
             SELECT domain, count(*) AS articles, sum(records)::int AS records
             FROM articles GROUP BY domain ORDER BY articles DESC, domain LIMIT 8
+        ), source_scope AS MATERIALIZED (
+            SELECT a.*, title, language, title_search
+            FROM articles a LEFT JOIN LATERAL (
+                SELECT m.title, m.language, m.title_search FROM article_metadata m
+                WHERE m.url_key = md5(a.url) AND m.url = a.url OFFSET 0
+            ) metadata ON true
+            WHERE (%s::text IS NULL OR a.domain = %s)
         ), matching AS (
-            SELECT * FROM articles WHERE (%s::text IS NULL OR domain = %s)
-                AND (%s::text IS NULL OR EXISTS (
-                    SELECT FROM article_metadata m WHERE m.url_key = md5(articles.url) AND m.url = articles.url
-                      AND m.title_search @@ plainto_tsquery('simple', %s)
-                ))
+            SELECT * FROM source_scope
+            WHERE (%s::text IS NULL OR title_search @@ plainto_tsquery('simple', %s))
         ), candidate_links AS (
             SELECT * FROM matching
             ORDER BY last_seen DESC, latest_id DESC LIMIT %s
@@ -75,23 +82,25 @@ def fetch_source_coverage(
             FROM detailed
         ), page AS (
             SELECT ranked.*, row_number() OVER (ORDER BY {display_order}) AS position
-            FROM ranked ORDER BY position LIMIT 12
+            FROM ranked ORDER BY position LIMIT %s OFFSET %s
         )
         SELECT (SELECT count(*) FROM inspected) AS inspected_records,
                (SELECT count(*) > %s FROM recent) AS truncated,
                (SELECT min(event_time_utc) FROM inspected) AS earliest_inspected,
                (SELECT coalesce(sum(records), 0)::int FROM articles) AS linked_records,
                (SELECT count(*) FROM articles) AS unique_urls,
+               (SELECT count(*) FROM source_scope) AS source_urls,
+               (SELECT count(title) FROM source_scope) AS titled_urls,
                CASE WHEN %s::text IS NOT NULL THEN (SELECT count(*) FROM matching) END AS search_matches,
+               (SELECT least(count(*), %s) > %s FROM matching) AS has_more,
                (SELECT coalesce(json_agg(domains ORDER BY articles DESC, domain), '[]') FROM domains) AS domains,
                (SELECT coalesce(json_agg(
                     json_build_object('url', page.url, 'domain', domain, 'record_count', records,
                         'latest_record_time', last_seen, 'category', category, 'event_code', event_code,
                         'actor1_name', actor1_name, 'actor2_name', actor2_name, 'country_name', country_name,
                         'location_name', location_name, 'geographic_precision', geographic_precision, 'gdelt_id', gdelt_id,
-                        'title', m.title, 'language', m.language, 'title_source',
-                            CASE WHEN m.title IS NOT NULL THEN 'gdelt_gkg' END)
-                    ORDER BY position), '[]') FROM page
-                    LEFT JOIN article_metadata m ON m.url_key = md5(page.url) AND m.url = page.url) AS articles
+                        'title', title, 'language', language, 'title_source',
+                            CASE WHEN title IS NOT NULL THEN 'gdelt_gkg' END)
+                    ORDER BY position), '[]') FROM page) AS articles
         """, (*params, RECORD_LIMIT + 1, RECORD_LIMIT, SOURCE_HOST, domain, domain, search, search,
-              CONTEXT_POOL if varied else 12, RECORD_LIMIT, search))
+              CONTEXT_POOL, PAGE_SIZE, (page - 1) * PAGE_SIZE, RECORD_LIMIT, search, CONTEXT_POOL, page * PAGE_SIZE))

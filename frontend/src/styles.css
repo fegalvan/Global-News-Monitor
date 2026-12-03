@@ -346,6 +346,14 @@ tbody tr:hover { background: #182535; }
   gap: .45rem;
 }
 
+.coverage-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+
 .coverage-search input {
   flex: 1;
   min-width: 0;

@@ -117,8 +117,8 @@ export default function App() {
   const status = freshnessStatus(freshness.data?.status, freshness.error)
   const topCategory = analytics?.category_counts[0]
   const metrics = [
-    { label: 'Reported events', value: analytics && count(analytics.summary.total_events), icon: Activity,
-      detail: 'GDELT records in this selection' },
+    { label: 'Coded event records', value: analytics && count(analytics.summary.total_events), icon: Activity,
+      detail: 'From GDELT’s news coverage' },
     { label: 'Countries with reports', value: analytics && count(analytics.summary.countries_with_events), icon: Globe2,
       detail: 'Distinct event locations by country' },
     { label: 'Events on the map', value: analytics && count(analytics.summary.geolocated_events), icon: MapPin,
@@ -154,8 +154,8 @@ export default function App() {
         <header className="overview-header" id="overview">
           <div className="intro">
             <h1>Global reporting activity</h1>
-            <p>See where events are reported, how coverage changes, and which articles are linked to the records.</p>
-            <p className="intro-note">GDELT automatically codes events from news reports. The records can be incomplete, repeated, or misclassified.</p>
+            <p>Choose a country on the map, compare reporting in Trends, or open the original links in News coverage.</p>
+            <p className="intro-note">The map counts records GDELT extracted from news coverage. One article can produce several records.</p>
           </div>
           <div className="feed-status">
             <div className="feed-status-heading">

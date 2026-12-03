@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BeforeValidator
 
 from src.db import get_connection, read_snapshot
-from src.ingestion.coverage_queries import fetch_source_coverage
+from src.ingestion.coverage_queries import MAX_PAGE, fetch_source_coverage
 from src.ingestion.dashboard_queries import (
     EventFilters,
     fetch_analytics,
@@ -180,6 +180,7 @@ def coverage(
     domain: Annotated[str | None, Query(max_length=253, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z][a-zA-Z0-9-]*$")] = None,
     order: Literal["recent", "varied"] = "recent",
     q: Annotated[str | None, Query(max_length=80)] = None,
+    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
 ):
     filters = params.window()
     search = q.strip() if q else ""
@@ -187,6 +188,8 @@ def coverage(
         raise HTTPException(422, "Enter up to ten headline search terms.")
     with get_connection() as connection:
         options = {"search": search} if search else {}
+        if page != 1:
+            options["page"] = page
         result = fetch_source_coverage(connection, filters, domain.lower() if domain else None, order=order, **options)
     for article in result["articles"]:
         article["event_label"] = get_event_label(article["event_code"] or "")

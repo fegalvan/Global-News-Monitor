@@ -44,6 +44,18 @@ services:
       api:
         condition: service_healthy
     command: [python, -m, scripts.run_scheduler]
+  article_enrichment:
+    <<: *backend
+    profiles: [enrichment]
+    depends_on:
+      api:
+        condition: service_healthy
+    init: true
+    cpus: 0.30
+    cpu_shares: 256
+    mem_limit: 160m
+    pids_limit: 32
+    command: [python, -m, src.pipeline.article_enrichment, --watch, --lookback-hours, "${GNM_ARTICLE_LOOKBACK_HOURS:-6}", --max-slots, "${GNM_ARTICLE_MAX_SLOTS:-4}"]
   web:
     build:
       context: .

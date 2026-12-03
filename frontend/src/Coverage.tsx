@@ -5,6 +5,11 @@ import { categoryLabel, count, precisionLabels, sourceLink, utc } from './format
 import { PanelHeading } from './Panels'
 import { useResource } from './useDashboard'
 
+function savedSearch() {
+  const text = new URLSearchParams(location.search).get('headline')?.trim() ?? ''
+  return text.length <= 80 && /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= 10 ? text : ''
+}
+
 export function Coverage({ filters, placeName, scope, refresh, unavailable, requested }: {
   filters: Filters | null; placeName: string; scope: string; refresh: number; unavailable: boolean; requested: boolean
 }) {
@@ -12,10 +17,20 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
   const [visible, setVisible] = useState(false)
   const [retry, setRetry] = useState(0)
   const [order, setOrder] = useState<'varied' | 'recent'>('varied')
-  const [headlineInput, setHeadlineInput] = useState('')
-  const [headlineSearch, setHeadlineSearch] = useState('')
+  const [headlineInput, setHeadlineInput] = useState(savedSearch)
+  const [headlineSearch, setHeadlineSearch] = useState(savedSearch)
+  const [pagination, setPagination] = useState({ key: '', page: 1 })
   const [selection, setSelection] = useState({ scope: '', domain: '' })
   const domain = selection.scope === scope ? selection.domain : ''
+  const pageKey = JSON.stringify([scope, domain, order, headlineSearch])
+  const page = pagination.key === pageKey ? pagination.page : 1
+
+  useEffect(() => {
+    const url = new URL(location.href)
+    if (headlineSearch) url.searchParams.set('headline', headlineSearch)
+    else url.searchParams.delete('headline')
+    if (url.href !== location.href) history.replaceState(history.state, '', url)
+  }, [headlineSearch])
 
   useEffect(() => {
     if (!section.current) return
@@ -33,6 +48,7 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
   const options = new URLSearchParams({ order: domain ? 'recent' : order })
   if (domain) options.set('domain', domain)
   if (headlineSearch) options.set('q', headlineSearch)
+  if (page > 1) options.set('page', String(page))
   const path = basePath ? `${basePath}&${options}` : null
   const query = useResource<SourceCoverage>(path, refresh + retry, visible || requested)
   const data = query.data
@@ -48,7 +64,7 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
       </PanelHeading>
       {summary ? (
         <div className="coverage-content">
-          <p className="coverage-note">These links come from automated GDELT records and can include background mentions.</p>
+          <p className="coverage-note">Open the articles behind this selection. A link can cover several coded records or mention a place in passing.</p>
           <p className="coverage-counts">
             <span><strong>{count(summary.unique_urls)}</strong> distinct article links</span>
             <span><strong>{count(summary.linked_records)}</strong> of {count(summary.inspected_records)} inspected records with links</span>
@@ -68,6 +84,9 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
               <button type="submit" className="outline-button">Search</button>
             </div>
           </form>
+          {data?.source_urls != null && data.titled_urls != null && data.source_urls > 0 &&
+            <p className="coverage-note">{count(data.titled_urls)} of {count(data.source_urls)} links
+              {domain ? ' from this source' : ' in this sample'} have a headline.</p>}
           {data?.search_matches != null && <p className="coverage-note" role="status">
             {count(data.search_matches)} matching {data.search_matches === 1 ? 'headline' : 'headlines'} in this sample
           </p>}
@@ -115,7 +134,7 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
                       <span className="event-category">{categoryLabel(article.category)}</span>
                     </div>
                     {article.title && <small>{article.domain}</small>}
-                    <small>{utc(article.latest_record_time)} · {count(article.record_count)} {article.record_count === 1 ? 'coded record' : 'coded records'}</small>
+                    <small>Latest record {utc(article.latest_record_time)} · {count(article.record_count)} {article.record_count === 1 ? 'coded record' : 'coded records'}</small>
                     <details className="coverage-record-details">
                       <summary>Record details</summary>
                       <small>GDELT coded {article.event_label}</small>
@@ -128,12 +147,25 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
                 )
               })}
             </ul>
-          ) : data && <p className="coverage-note">{headlineSearch ? 'No available headlines match in this sample.'
+          ) : data && <p className="coverage-note">{page > 1 ? 'No links on this page. Try the previous page.'
+            : headlineSearch && !data.titled_urls && data.source_urls ? 'This selection has links, but their headlines are unavailable. Clear the search to browse them.'
+            : headlineSearch ? 'No available headlines match in this sample.'
             : domain ? 'No links from this domain in the current sample.'
             : 'No usable article links here. Event details and links are available for up to 17 days.'}</p>}
+          {(page > 1 || (data ?? previous?.data)?.has_more) && (
+            <nav className="coverage-pagination" aria-label="News coverage pages">
+              <button type="button" className="outline-button" disabled={page === 1 || !data && !query.error}
+                onClick={() => setPagination({ key: pageKey, page: page - 1 })}>Previous</button>
+              <span aria-live="polite">Page {page}</span>
+              <button type="button" className="outline-button" disabled={!data?.has_more}
+                onClick={() => setPagination({ key: pageKey, page: page + 1 })}>Next</button>
+            </nav>
+          )}
+          {page === 6 && data && (data.search_matches ?? data.source_urls ?? 0) > 72 &&
+            <p className="coverage-note">You’ve reached 72 links. Narrow the filters to explore more of this window.</p>}
           <details className="coverage-note">
             <summary>How links are counted</summary>
-            <p>GNM groups identical stored URLs and shows the most recent matching record for each one. Headline search uses page titles where GDELT supplied one. The time shown is the latest coded record time.</p>
+            <p>GNM groups identical URLs and shows up to 72 links from the inspected records. Search checks the available page titles in that sample. The time on a card comes from the latest coded record.</p>
           </details>
         </div>
       ) : null}

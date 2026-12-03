@@ -46,6 +46,9 @@ export type EventPage = { rows: Event[]; next_cursor: Cursor | null }
 export type SourceCoverage = {
   inspected_records: number; linked_records: number; unique_urls: number
   search_matches?: number | null
+  source_urls?: number
+  titled_urls?: number
+  has_more?: boolean
   earliest_inspected: string | null; truncated: boolean
   domains: { domain: string; articles: number; records: number }[]
   articles: {

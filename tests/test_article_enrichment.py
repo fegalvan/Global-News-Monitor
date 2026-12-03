@@ -36,3 +36,10 @@ def test_reject_unreadable_and_oversized_gkg(monkeypatch):
     monkeypatch.setattr(enrichment, "MAX_CSV_BYTES", 16)
     with gkg_archive(("https://example.org/report", "Title")) as archive, pytest.raises(BadZipFile, match="bounded"):
         enrichment.read_matching_titles(archive, {})
+
+
+def test_headlines_keep_script_text_and_remove_direction_overrides():
+    url = "https://example.org/story"
+    slot = datetime(2026, 11, 25, tzinfo=timezone.utc)
+    with gkg_archive((url, "&#x202E;خبر&#x200F; &lt;em&gt;update&lt;/em&gt;")) as archive:
+        assert enrichment.read_matching_titles(archive, {url: slot})[url][0] == "خبر <em>update</em>"

@@ -24,7 +24,7 @@ def test_quality_migration_and_rollback():
         pytest.skip("Set TEST_MIGRATION_DATABASE_URL to the dedicated loopback migration database.")
     target = conninfo_to_dict(url)
     assert target.get("host") in {"127.0.0.1", "localhost", "::1"}
-    assert target.get("dbname") == "gnm_migration_test"
+    assert target.get("dbname", "").startswith("gnm_migration_test")
 
     config = Config("alembic.ini")
     config.attributes["database_url"] = url
@@ -97,7 +97,7 @@ def test_v12_reclassification_updates_rollups_and_reverses_before_ingestion(monk
         pytest.skip("Set TEST_MIGRATION_DATABASE_URL to the dedicated loopback migration database.")
     target = conninfo_to_dict(url)
     assert target.get("host") in {"127.0.0.1", "localhost", "::1"}
-    assert target.get("dbname") == "gnm_migration_test"
+    assert target.get("dbname", "").startswith("gnm_migration_test")
     config = Config("alembic.ini")
     config.attributes["database_url"] = url
     command.upgrade(config, V11)
@@ -181,12 +181,13 @@ def test_v13_map_and_metadata_migrations_round_trip():
         pytest.skip("Set TEST_MIGRATION_DATABASE_URL to the dedicated loopback migration database.")
     target = conninfo_to_dict(url)
     assert target.get("host") in {"127.0.0.1", "localhost", "::1"}
-    assert target.get("dbname") == "gnm_migration_test"
+    assert target.get("dbname", "").startswith("gnm_migration_test")
     config = Config("alembic.ini")
     config.attributes["database_url"] = url
     command.upgrade(config, V12)
     run = uuid4()
     with psycopg.connect(url, autocommit=True, row_factory=dict_row) as connection:
+        sequence = connection.execute("SELECT last_value,is_called FROM normalized_events_event_id_seq").fetchone()
         connection.execute("INSERT INTO ingestion_runs (id,status,trigger_mode) VALUES (%s,'completed','manual')", (run,))
         inserted = connection.execute("""
             WITH raw AS (
@@ -202,6 +203,17 @@ def test_v13_map_and_metadata_migrations_round_trip():
         query = "SELECT raw_payload FROM raw_events WHERE id=%s"
         before = connection.execute(query, (inserted["raw_event_id"],)).fetchone()
         try:
+            from sqlalchemy.engine import make_url
+            from sqlalchemy.exc import DBAPIError
+
+            blocked = Config("alembic.ini")
+            blocked.attributes["database_url"] = make_url(url).update_query_dict({"options": "-c lock_timeout=150"})
+            with connection.transaction():
+                connection.execute("LOCK TABLE raw_events IN ROW EXCLUSIVE MODE")
+                with pytest.raises(DBAPIError, match="lock timeout"):
+                    command.upgrade(blocked, "head")
+                assert connection.execute("SELECT version_num FROM alembic_version").fetchone()["version_num"] == V12
+                assert connection.execute("SELECT to_regclass('event_world_cells') AS tab").fetchone()["tab"] is None
             command.upgrade(config, "head")
             def mapped():
                 return connection.execute("""
@@ -218,4 +230,8 @@ def test_v13_map_and_metadata_migrations_round_trip():
             connection.execute("DELETE FROM normalized_events WHERE event_id=%s", (inserted["event_id"],))
             connection.execute("DELETE FROM raw_events WHERE id=%s", (inserted["raw_event_id"],))
             connection.execute("DELETE FROM ingestion_runs WHERE id=%s", (run,))
+            connection.execute(
+                "SELECT setval('normalized_events_event_id_seq', %s, %s)",
+                (sequence["last_value"], sequence["is_called"]),
+            )
             command.downgrade(config, V12)

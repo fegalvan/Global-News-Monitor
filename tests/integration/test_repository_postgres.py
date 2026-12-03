@@ -725,7 +725,9 @@ def test_world_cells_match_points_across_edges_updates_and_deletes(pg_connection
     insert_raw_and_normalized_batch(pg_connection, [
         dict(base, dedupe_key=f"world-{index}", event_time_utc=hour + timedelta(minutes=minutes),
              action_geo_lat=lat, action_geo_long=lon)
-        for index, (minutes, lat, lon) in enumerate([(-5, -90, -180), (0, 90, 180), (10, 0, 0), (69, 2, -2), (70, 4, 5)])
+        for index, (minutes, lat, lon) in enumerate([
+            (-5, -90, -180), (0, 90, 180), (10, 0, 0), (15, 1, 1), (69, 2, -2), (70, 4, 5),
+        ])
     ])
 
     def compare():
@@ -735,11 +737,15 @@ def test_world_cells_match_points_across_edges_updates_and_deletes(pg_connection
         assert actual == expected
         return sum(row["count"] for row in actual)
 
-    assert compare() == 4
+    assert compare() == 5
     pg_connection.execute("UPDATE normalized_events SET latitude=12, longitude=22 WHERE latitude=90")
-    assert compare() == 4
+    assert compare() == 5
+    with pg_connection.transaction(force_rollback=True):
+        pg_connection.execute("DELETE FROM normalized_events WHERE latitude=12")
+        assert compare() == 4
+    assert compare() == 5
     pg_connection.execute("DELETE FROM normalized_events WHERE latitude=12")
-    assert compare() == 3
+    assert compare() == 4
     assert pg_connection.execute("SELECT count(*) AS n FROM event_world_cells WHERE event_count <= 0").fetchone()["n"] == 0
 
 
@@ -848,6 +854,47 @@ def test_enrichment_retries_without_changing_event_checkpoint(pg_connection, mon
     assert pg_connection.execute("SELECT raw_payload FROM raw_events").fetchall() == [{"raw_payload": event["raw_payload"]}]
 
 
+def test_title_queue_reserves_recent_slot_and_retries_low_coverage_once(pg_connection):
+    from src.pipeline.article_enrichment import select_title_slots
+
+    end = datetime(2026, 3, 15, 5, tzinfo=timezone.utc)
+    slots = [end - timedelta(minutes=15 * i) for i in reversed(range(8))]
+    for stamp in [end - timedelta(hours=7), *slots]:
+        insert_checkpoint(pg_connection, "gdelt_events_v2", stamp, "fixture", "fixture", "completed")
+    pg_connection.execute("""
+        INSERT INTO article_enrichment_slots (export_slot,tried_at,status,matched_urls,attempts,slot_urls,titled_urls)
+        VALUES (%s,now()-interval '2 hours','unavailable',0,1,100,0),
+               (%s,now()-interval '5 minutes','failed',0,1,100,0),
+               (%s,now()-interval '2 hours','completed',15,1,100,15),
+               (%s,now()-interval '2 hours','completed',15,2,100,15)
+    """, tuple(slots[:4]))
+    assert select_title_slots(pg_connection, end, 6, 4) == [slots[i] for i in (0, 2, 4, 7)]
+    assert select_title_slots(pg_connection, end, 6, 1) == [slots[0]]
+
+
+def test_article_cleanup_keeps_old_title_when_url_has_a_retained_record(pg_connection):
+    from src.pipeline.article_enrichment import prune_titles
+
+    end = datetime(2026, 3, 15, tzinfo=timezone.utc)
+    past = end - timedelta(days=18)
+    repeat = "https://example.com/repeat"
+    gone = "https://example.com/gone"
+    for url in (repeat, gone):
+        pg_connection.execute("""
+            INSERT INTO article_metadata (url_key,url,title,metadata_slot,event_export)
+            VALUES (md5(%s),%s,'Title',%s,%s)
+        """, (url, url, past, past))
+    insert_checkpoint(pg_connection, "gdelt_events_v2", end, "fixture", "fixture", "completed")
+    run = uuid4()
+    insert_ingestion_run(pg_connection, run_id=run, trigger_mode="manual", status="started")
+    event = dict(_build_event(run, "repeat-title"), export_time_utc=end, raw_payload={"SOURCEURL": repeat})
+    insert_raw_and_normalized_batch(pg_connection, [event])
+    assert prune_titles(pg_connection) == (1, 1, 0)
+    assert pg_connection.execute("SELECT url,event_export FROM article_metadata").fetchall() == [
+        {"url": repeat, "event_export": end},
+    ]
+
+
 def test_history_category_changes_match_raw_counts_for_complete_adjacent_windows(dashboard_client, pg_connection):
     end = datetime(2026, 3, 15, tzinfo=timezone.utc)
     split = end - timedelta(days=1)
@@ -946,6 +993,29 @@ def test_varied_coverage_orders_hosts_without_changing_counts(dashboard_client, 
     assert varied["articles"][0]["actor1_name"] == "POLICE"
     assert varied["unique_urls"] == older["unique_urls"] == 4
     assert varied["linked_records"] == older["linked_records"] == 4
+
+
+def test_coverage_pages_keep_sample_counts_and_cap_browsing(dashboard_client, pg_connection, dashboard_window):
+    run = uuid4()
+    insert_ingestion_run(pg_connection, run_id=run, trigger_mode="manual", status="started")
+    base = _build_event(run, "unused")
+    urls = [f"https://example.com/story/{i}" for i in range(75)]
+    insert_raw_and_normalized_batch(pg_connection, [
+        dict(base, dedupe_key=f"page-{i}", raw_payload={"SOURCEURL": url})
+        for i, url in enumerate(urls)
+    ])
+    timestamp = base["event_time_utc"]
+    pg_connection.execute("""
+        INSERT INTO article_metadata (url_key,url,title,metadata_slot,event_export)
+        SELECT md5(url),url,'Test headline',%s,%s FROM unnest(%s::text[]) url
+    """, (timestamp, timestamp, urls))
+    filters = {**dashboard_window, "domain": "example.com", "q": "headline"}
+    replies = [dashboard_client.get("/coverage", params={**filters, "page": page}).json()
+               for page in range(1, 7)]
+    assert all((r["source_urls"], r["titled_urls"], r["search_matches"]) == (75, 75, 75) for r in replies)
+    assert [r["has_more"] for r in replies] == [True] * 5 + [False]
+    assert len({a["url"] for r in replies for a in r["articles"]}) == 72
+    assert dashboard_client.get("/coverage", params={**filters, "page": 7}).status_code == 422
 
 
 def test_archived_rule_boundary_preserves_world_totals_but_withholds_category_changes(dashboard_client, pg_connection):
