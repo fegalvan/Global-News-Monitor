@@ -553,22 +553,84 @@ data-readiness check with a separate alert. The internal monitor returns HTTP
 200 for operational degradations and lists issues in its response. No external
 monitor was enrolled for this release. [UptimeRobot free-tier documentation](https://help.uptimerobot.com/en/articles/11604710-who-should-use-uptimerobot-s-free-plan)
 
-## Local v1.3 candidate
+## v1.3 enrichment and recovery
 
-The article worker is opt-in and independent of Events collection. On a
-confirmed local database, run one bounded pass with
-`python -m src.pipeline.article_enrichment --max-slots 4`. Use `--end` with
-a UTC timestamp to test a retained historical window. The default pass looks
-back three hours, skips completed GKG slots, and waits 30 minutes before
-retrying an unavailable or failed slot. Consult `article_enrichment_slots`
-and the worker's per-slot logs for status and match counts. A slot can have no
-matches, and GKG failure does not affect the Events checkpoint.
+The `enrichment` Compose profile runs the title worker independently of
+Events collection. It runs immediately on startup and then every 15 minutes.
+The worker waits until a source slot is 30 minutes old, reads six hours of
+completed Events checkpoints by default, and tries up to four GKG slots in one
+pass. It reserves one place for the newest eligible slot and works through
+the older queue with the other places. A one-slot pass takes the oldest
+eligible slot. The lookback limits the queue during
+an outage. Failures retry after 30, 60, and then at most 120 minutes. A
+successful slot with under 80% title coverage gets one additional attempt
+after an hour. A completed slot without links needs no retry.
 
-Before any separately approved rollout, rehearse v1.3 migration and recovery,
-scan the actual deployable images, and verify restricted roles. Rolling back
-to v1.2 code can leave the additive schema in place. Downgrading revision
-`0013_world_map` removes rebuildable cell summaries, and downgrading
-`0014_article_metadata` removes rebuildable title and worker state. Preserve
-the preview data and any verification artifacts. Review GKG transfer, disk
-spooling, and the interactions between the worker, scheduled Events and
-query workloads before opting into a production schedule.
+The profile caps worker CPU at 0.30 cores, gives it lower CPU shares than
+Events, and caps memory at 160 MiB and PIDs at 32. The Azure overlay also
+bounds database statements and lock waits. The worker takes its own database
+advisory lock, keeps checkpoints separate, and writes only title metadata
+and its own progress records. The API requires no worker connection. The
+local Windows trial measured the process, but a Linux container run is still
+needed to verify the cgroup limits and image startup.
+
+On a confirmed local database, run one manual pass with
+`python -m src.pipeline.article_enrichment --max-slots 4`. For a retained
+historical range, set `--end` to the end of a short window and supply
+`--lookback-hours` as needed. Run the same pass again to pick up the next
+eligible slots. Work backward from the most useful recent windows. The
+worker skips complete slots unless they qualify for the single low-coverage
+retry. Use the logs to check per-slot title coverage, bytes, and timing.
+The queue log shows age, size, state counts, and latest attempted and
+completed slots within its lookback. These details stay in worker logs
+and database tables.
+
+### Before an approved cutover
+
+1. Capture the production baseline and verify a protected backup by restoring
+   it into an isolated environment. Rehearse revisions `0013_world_map`,
+   `0014_article_metadata`, and `0015_article_operations` against that copy.
+   Measure migration duration and watch lock waits. The world-cell build
+   reads normalized rows and the URL index build reads retained raw URLs.
+   Compare raw and normalized fingerprints, hourly counts, and world cells.
+2. Build and scan the exact production Linux images from the approved
+   commit with the production Dockerfiles. Record image IDs and resolved
+   dependencies. Exercise the Compose overlay, the intended API and worker
+   runtime users, and Caddy startup on temporary volumes, including
+   certificate storage. Keep the previous images and configuration ready.
+3. Under the approved release procedure, pause Events during the schema
+   change, leave the title worker disabled, apply the revisions as migration
+   owner, and verify the new tables, triggers, and runtime permissions. The
+   worker role `gnm_article` needs database connect and schema usage, SELECT
+   on `raw_events` and `gdelt_export_checkpoints`, and read/write access to
+   its two tables. The API continues with a read-only connection. For a
+   previously provisioned database, create or enable the dedicated worker
+   login and grant only those privileges during the authorized release.
+   Store its hostname-verified connection string as
+   `GNM_ARTICLE_DATABASE_URL`. The bootstrap roles script is for a fresh
+   database.
+4. Switch images, confirm readiness, and resume Events. Verify consecutive
+   automatic Events exports, exact aggregates, and the application with the
+   worker still off. Then activate the worker for a short trial and compare
+   resource use, scheduler timing, and API tail latency with the baseline.
+   Use its logs to review sample coverage, retries, and transfer before a
+   wider historical run.
+
+With the existing Bash `compose` array and the API already healthy, start
+or stop only the worker.
+
+```bash
+"${compose[@]}" --profile enrichment up -d --no-deps article_enrichment
+"${compose[@]}" --profile enrichment stop article_enrichment
+```
+
+Stopping the worker leaves Events, Caddy, the API, and existing titles available.
+
+If the application needs to roll back, stop the worker and switch back to the
+verified v1.2 images with the additive schema in place. This preserves titles
+and checkpoint state. A later downgrade of `0015_article_operations` drops
+the URL lookup index and attempt measurements. Downgrading
+`0014_article_metadata` removes rebuildable titles and checkpoints.
+Downgrading `0013_world_map` removes rebuildable cell summaries. Keep the
+v1.2 recategorization recovery rules and verified backup procedure in force
+for any rollback across the v1.2 category boundary.

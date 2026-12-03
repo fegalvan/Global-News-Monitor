@@ -181,7 +181,7 @@ Set `TEST_DATABASE_URL` to a disposable PostGIS-enabled database to include
 PostgreSQL integration tests. The suite applies the complete Alembic chain to
 that database and skips database tests when the test URL is absent. The
 migration recovery test also needs `TEST_MIGRATION_DATABASE_URL` pointing to
-a separate, disposable loopback database named `gnm_migration_test`. It
+a separate, disposable loopback database whose name starts with `gnm_migration_test`. It
 rolls the schema back and tests a failed upgrade before retrying.
 
 The test suite covers:

@@ -29,4 +29,8 @@ For an approved release, record the baseline and exact image, source, and depend
 
 ## Writing and interface
 
-Use plain labels, show the window and missing data, and link to the method where extra detail helps. Keep the README approachable and carry the chronological development story forward in the [Development Journey](docs/DEVELOPMENT_JOURNEY.md). Write in the author’s voice, introduce unfamiliar tools where they solved a real problem, and ground claims in the repository and the author’s experience. Acknowledge ChatGPT and Codex briefly and accurately. Keep formulas, API contracts, and operational procedures in their reference documents. Preserve the evidence and conclusions in earlier validation reports.
+Use plain labels, show the window and missing data, and link to the method where more detail helps. Keep the README concise and give readers an easy way to try the dashboard.
+
+When editing the [Development Journey](docs/DEVELOPMENT_JOURNEY.md), follow the project from the first Python script through later releases. Use natural first person where the author’s experience is established. Show what prompted an attempt, what the evidence revealed, and what decision followed. Include meaningful setbacks and tradeoffs. Ground observations and credit in commits, reports, and the author’s account. Use neutral wording when the author’s own experience is unknown, and acknowledge ChatGPT and Codex briefly and accurately.
+
+Let the [Technical Walkthrough](docs/TECHNICAL_WALKTHROUGH.md) introduce technical terms where they solve a concrete problem. Keep intuitive examples short and keep the implementation details and math available there. Preserve exact API contracts, executable operational instructions, and the evidence and conclusions in earlier validation reports. Add new measurements with their scope and date.

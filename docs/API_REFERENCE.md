@@ -35,7 +35,7 @@ classification labels and source links as references to the reporting used by GD
 | `GET /countries` | None | Static catalogue of FIPS event geography codes |
 | `GET /country-profile` | Shared filters with a required mapped `country`, `include_sources=false` to skip domain counts | Leading location names and, by default, source domains by record count |
 | `GET /history` | Shared country and category filters and selected end | Coverage, matched comparisons, category changes, daily trend, and anomaly status |
-| `GET /coverage` | Shared filters, optional source `domain`, `order=recent` (default) or `varied`, v1.3 optional `q` | Counts, up to eight leading domains, and up to 12 original links with GDELT record context and optional page titles |
+| `GET /coverage` | Shared filters, optional source `domain`, `order=recent` (default) or `varied`, v1.3 optional `q` and `page` | Counts, up to eight leading domains, and up to 12 original links per page |
 | `GET /health/monitor` | None | Scheduler heartbeat, freshness, and overdue export slots |
 | `GET /freshness` | `max_age_minutes` (1–1440, default 60) | Source, ingestion, and event timestamps plus a status |
 | `GET /spikes` | Shared filters optional, `hours` (1–720, default 24) | `rows` with resolved `filters`, or `hours` in the legacy form |
@@ -50,8 +50,17 @@ the ordinary inspected slice and selected domain, with at most 80 characters
 and ten whitespace-delimited terms. Search uses PostgreSQL's simple tokenization
 and requires all parsed terms. `search_matches` reports the number of matching
 distinct URLs before the article display limit, and is null without a query.
-Scope counts and domain breakdowns describe the inspected slice before text
-search. A blank search behaves like ordinary coverage.
+`source_urls` and `titled_urls` describe the selected source domain, or the
+whole inspected slice when no domain is selected. They are calculated before
+headline search. The overall counts and domain breakdown still describe the
+full inspected slice. A blank search behaves like ordinary coverage.
+
+`page` defaults to 1 and accepts integers from 1 to 6. Each request starts
+from the same bounded record slice. It ranks up to 72 candidate URLs and
+returns the requested page of up to 12 links. `has_more` indicates another
+page within that cap. Fix the time window and filters while browsing when
+stable pages are important. A new export can move articles between pages in
+a rolling window.
 
 **Shared filters.** Pass `country` as a stored two- or three-letter GDELT
 country code, matched case-insensitively on input. GDELT event geography uses

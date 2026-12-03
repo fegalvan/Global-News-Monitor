@@ -7,6 +7,12 @@ action, and often a second actor and a location extracted from media coverage.
 The original source link is a reference to that coverage. One report can yield
 many records, and a dashboard count measures coded GDELT records.
 
+A country selection is a good way to follow the pieces. The browser asks for
+records and summaries for one country and time range. FastAPI checks those
+filters and passes them to SQL. PostgreSQL can count from stored hourly totals
+or return the original rows behind a link. Both views start with the same
+imported files.
+
 ```mermaid
 sequenceDiagram
     participant Clock as Scheduler
@@ -31,6 +37,11 @@ sequenceDiagram
 ```
 
 ## Ingestion and checkpointing
+
+Suppose the collector saves 500 rows and then loses its connection. It needs
+to remember both the rows it saved and whether it finished the file. The
+event identity constraint answers the first question. The export checkpoint
+answers the second.
 
 - [`src/connectors/gdelt/export_client.py`](../src/connectors/gdelt/export_client.py)
   reads the latest export pointer, chooses the Events ZIP, normalizes the
@@ -75,6 +86,10 @@ unfinished. On retry, the unique index skips the saved rows. Completing the
 checkpoint tells the dashboard the whole export has been processed.
 
 ## Classification
+
+GDELT codes actions using CAMEO, a dictionary of event types. GNM groups
+those detailed actions into broader categories for the dashboard. The
+original code is still available when a category needs more explanation.
 
 [`categorize_event`](../src/domain/events/categorization.py) applies cyber
 rules, then crisis rules, then a mapping from the two-digit CAMEO root to the
@@ -161,6 +176,10 @@ and the CLI includes partial observations, so trends on the dashboard use
 the coverage-gated matched periods below.
 
 ## Frontend
+
+Choosing a new country can leave several requests in flight. The browser
+keeps the panels tied to the accepted selection and cancels requests that no
+longer belong to it.
 
 [`App.tsx`](../frontend/src/App.tsx) owns the country, category, and time
 controls. It resolves one UTC window for every panel. The server enforces
@@ -281,6 +300,10 @@ the resource sizing, billing meters, and production checks.
 
 ### Separate source identifiers from normalized fields
 
+The first country corrections came from an easy mistake to make when looking
+at a short code by itself. A code that describes where an action happened
+uses a different dictionary from one that describes an actor's affiliation.
+
 GDELT's event action geography uses the FIPS country lookup. The two actor
 affiliation fields use CAMEO's actor-country dictionary. For example, FIPS
 `GB` is Gabon, FIPS `UK` is the United Kingdom, and CAMEO `GBR`
@@ -305,6 +328,10 @@ classification and source link provide important context. [Event-code lookup](ht
 
 ### Use the least expensive representation that answers the question
 
+For a full day, the dashboard can add 24 saved hourly counts. A window
+starting at 03:30 still needs the individual records from 03:30 to 04:00.
+Keeping both forms lets PostgreSQL answer each part at the right resolution.
+
 A single aggregation of grouped counts supplies the summary, country totals,
 category totals, and UTC time series. Complete hours use
 `event_hourly_counts`. At most two partial hours read raw detail through the
@@ -313,10 +340,6 @@ hour reads detail once. The analytics and history endpoints each use a read-only
 repeatable-read transaction to keep their own queries consistent. Coverage runs
 as a separate query over retained event detail. The country selector uses a small reference response,
 independent of map and analytics queries.
-
-For a full day of country totals, the database can add stored counts for
-24 hours because ingestion already grouped the individual records. The
-event table and original links still go back to the retained detail.
 
 Statement-level normalized-row triggers apply grouped deltas in the same
 transaction as each batch. Inserts update both live and historical totals.
@@ -474,8 +497,39 @@ the normalized coordinates and geolocated count are corrected together.
 
 ## Page titles and worldwide map queries in the v1.3 candidate
 
-The independent article worker takes a bounded list of completed Events exports and fetches the corresponding official GKG ZIPs. It matches exact trimmed URLs seen in those Events slots and up to an hour before. A match supplies an HTML-decoded page title, an optional source language tag, and the source slot. The latest successfully matched metadata slot wins. A missing archive or failure is tracked separately and can be retried after cooldown. An absent title leaves the link and its event details available. Each article row is shared by recorded URLs with the same exact string and expires based on its last matched event export. [Feed experiments](V1.3_FEED_RESEARCH.md)
+When a CAMEO action like “Make a visit” is all a card has, the reader still
+has to open the link to learn what it is about. The optional article worker
+adds page titles from the GDELT Global Knowledge Graph. The two feeds meet at
+the exact source URL, so several coded records can share one title.
 
-Coverage first selects the newest 20,000 event records for the active window and filters, then groups exact source URLs. Headline search uses PostgreSQL's `simple` text configuration to match terms only within that slice and any selected source domain. A stored text vector avoids tokenizing every title during the request. Grouping does not join nearby stories, infer titles from URLs, or alter event analytics. The stored title is rendered as plain text. The accompanying date is the latest matching GDELT record time.
+```mermaid
+flowchart LR
+    E[Events ZIP] --> P[Python Events collector]
+    P --> R[(PostgreSQL event records)]
+    G[GKG ZIP] --> W[Optional Python title worker]
+    R -->|Completed slots and retained URLs| W
+    W --> T[(PostgreSQL article titles)]
+    R --> A[FastAPI coverage query]
+    T -->|Exact source URL| A
+    A --> B[Dashboard cards]
+```
+
+The worker reads completed Events slots and matches exact trimmed URLs from
+an hour before through 15 minutes after the GKG slot. In automatic mode it
+starts with slots at least 30 minutes old. A title keeps its metadata source
+slot and optional language tag. A late file can retry without changing the
+Events checkpoint, and missing titles leave the source link available. Before
+removing old metadata, cleanup checks whether that exact URL still belongs
+to a retained raw record. The stored hash narrows the lookup and the full
+URL resolves the identity. [Feed experiments](V1.3_FEED_RESEARCH.md) · [Worker and recovery notes](DEPLOYMENT.md#v13-enrichment-and-recovery)
+
+Coverage first selects the newest 20,000 event records for the active window
+and filters, then groups exact source URLs. Search checks titles in that
+sample and any selected publisher domain. PostgreSQL's `simple` text
+configuration turns a title into searchable words. Saving that text vector
+means the database can reuse it for every search. The result count covers
+the inspected sample, and visitors can browse up to six pages of 12 links.
+The card renders the title as plain text and shows the latest matching
+GDELT record time.
 
 For an unfiltered, two-degree worldwide view, `event_world_cells` stores event counts and exact coordinate sums by UTC hour and cell. A statement trigger applies the same changes as inserts, edits, and retention deletes. The viewport combines whole-hour cells with raw points from the at-most-two partial edge hours. Coordinate sums divided by counts preserve the original point centroid. Country or category filters, smaller or crossing viewports, and sub-hour requests use the existing point query. The compatibility analytics map retains its documented 500-cell cap and omitted count. The standalone worldwide viewport continues to return every occupied cell. [Local equivalence checks](V1.3_VALIDATION.md)
