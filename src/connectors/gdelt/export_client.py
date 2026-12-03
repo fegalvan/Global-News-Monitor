@@ -6,8 +6,9 @@ import os
 import re
 import tempfile
 from collections.abc import Callable
+from io import BytesIO
+from time import monotonic
 from typing import Any, Iterator
-from urllib.parse import urlparse
 
 import requests
 from tenacity import retry, retry_if_exception, stop_after_attempt, wait_exponential
@@ -27,7 +28,9 @@ DEFAULT_TIMEOUT = 60
 DOWNLOAD_CHUNK_BYTES = 1024 * 256
 SPOOL_MAX_MEMORY_BYTES = 1024 * 1024 * 8
 USER_AGENT = "Global-News-Monitor/1.0"
-CSV_URL_PATTERN = re.compile(r"https?://\S+?\.export\.CSV\.zip")
+CSV_URL_PATTERN = re.compile(r"https?://\S+?\.export\.CSV\.zip(?=\s|$)")
+EVENT_EXPORT_PATH = re.compile(r"/gdeltv2/[0-9]{14}\.export\.CSV\.zip")
+MAX_EXPORT_BYTES = 16 * 1024 * 1024
 RETRYABLE_HTTP_STATUS_CODES = {429, 500, 502, 503, 504}
 DATA_GDELT_HOST = "data.gdeltproject.org"
 GCS_GDELT_PREFIX = "https://storage.googleapis.com/data.gdeltproject.org"
@@ -77,12 +80,31 @@ def _is_retryable_exception(exception: BaseException) -> bool:
 
 
 def _normalize_export_url(export_url: str) -> str:
-    parsed = urlparse(export_url)
-    if parsed.netloc.lower() != DATA_GDELT_HOST:
-        return export_url
+    for origin in (GCS_GDELT_PREFIX, f"https://{DATA_GDELT_HOST}", f"http://{DATA_GDELT_HOST}"):
+        if export_url.startswith(origin):
+            path = export_url[len(origin):]
+            if EVENT_EXPORT_PATH.fullmatch(path):
+                return GCS_GDELT_PREFIX + path
+    raise ValueError("Unexpected GDELT Events export URL")
 
-    normalized_path = parsed.path if parsed.path.startswith("/") else f"/{parsed.path}"
-    return f"{GCS_GDELT_PREFIX}{normalized_path}"
+
+def download_bounded(session: requests.Session, url: str, destination, limit: int) -> None:
+    deadline = monotonic() + 90
+    with session.get(
+        url, headers={"User-Agent": USER_AGENT}, timeout=(10, DEFAULT_TIMEOUT),
+        stream=True, allow_redirects=False,
+    ) as response:
+        response.raise_for_status()
+        if response.status_code != 200:
+            raise ValueError("Unexpected GDELT download response")
+        size = 0
+        for chunk in response.iter_content(chunk_size=DOWNLOAD_CHUNK_BYTES):
+            if monotonic() > deadline:
+                raise requests.exceptions.ReadTimeout("GDELT download exceeded its time budget")
+            size += len(chunk)
+            if size > limit:
+                raise ValueError("GDELT download exceeds the size limit")
+            destination.write(chunk)
 
 
 def get_retry_metrics() -> dict[str, int]:
@@ -102,15 +124,12 @@ def reset_retry_metrics() -> None:
     reraise=True,
 )
 def _get_export_zip_url(session: requests.Session) -> str:
-    # retry because gdelt sometimes 429s or just has a weird moment
-    response = session.get(
-        LAST_UPDATE_URL,
-        headers={"User-Agent": USER_AGENT},
-        timeout=DEFAULT_TIMEOUT,
-    )
-    response.raise_for_status()
-
-    match = CSV_URL_PATTERN.search(response.text)
+    if LAST_UPDATE_URL not in {f"{GCS_GDELT_PREFIX}/gdeltv2/lastupdate.txt",
+                              f"https://{DATA_GDELT_HOST}/gdeltv2/lastupdate.txt"}:
+        raise ValueError("Unexpected GDELT update pointer URL")
+    pointer = BytesIO()
+    download_bounded(session, LAST_UPDATE_URL, pointer, 16 * 1024)
+    match = CSV_URL_PATTERN.search(pointer.getvalue().decode("ascii"))
     if not match:
         raise ValueError("could not find an export csv zip url in lastupdate.txt")
 
@@ -129,30 +148,12 @@ def get_latest_export_metadata(
         _close_session_if_needed(session, created_session)
 
 
-@retry(
-    stop=stop_after_attempt(4),
-    wait=wait_exponential(multiplier=1, min=1, max=8),
-    retry=retry_if_exception(_is_retryable_exception),
-    before_sleep=_on_download_retry,
-    reraise=True,
-)
 def download_export_zip(
     export_url: str,
     session: requests.Session | None = None,
 ) -> bytes:
-    # this helper is still used by a few compatibility paths
-    created_session = session is None
-    session = session or requests.Session()
-    try:
-        response = session.get(
-            export_url,
-            headers={"User-Agent": USER_AGENT},
-            timeout=DEFAULT_TIMEOUT,
-        )
-        response.raise_for_status()
-        return response.content
-    finally:
-        _close_session_if_needed(session, created_session)
+    with download_export_zip_to_spool(export_url, session) as spool:
+        return spool.read()
 
 
 @retry(
@@ -170,28 +171,14 @@ def download_export_zip_to_spool(
     created_session = session is None
     session = session or requests.Session()
     try:
-        response = session.get(
-            export_url,
-            headers={"User-Agent": USER_AGENT},
-            timeout=DEFAULT_TIMEOUT,
-            stream=True,
-        )
-        response.raise_for_status()
-
         spool = tempfile.SpooledTemporaryFile(max_size=SPOOL_MAX_MEMORY_BYTES)
         try:
-            for chunk in response.iter_content(chunk_size=DOWNLOAD_CHUNK_BYTES):
-                if not chunk:
-                    continue
-                spool.write(chunk)
+            download_bounded(session, _normalize_export_url(export_url), spool, MAX_EXPORT_BYTES)
             spool.seek(0)
             return spool
         except Exception:
             spool.close()
             raise
-        finally:
-            # always close the underlying response body so sockets dont pile up
-            response.close()
     finally:
         _close_session_if_needed(session, created_session)
 

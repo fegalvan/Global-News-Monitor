@@ -114,6 +114,7 @@ def test_fetch_latest_events_returns_list_when_mocked(monkeypatch):
 
     # replace the parser with one that returns our fake data
     monkeypatch.setattr(gdelt_events, "_read_zip_csv_rows", lambda zip_bytes: expected_events)
+    monkeypatch.setattr(gdelt_events, "download_export_zip", lambda url, session: b"fake-zip-content")
 
     # run the function
     events = gdelt_events.fetch_latest_events()

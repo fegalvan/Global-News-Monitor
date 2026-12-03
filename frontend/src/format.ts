@@ -92,7 +92,11 @@ export function sourceLink(value: string | null, domain?: string) {
   if (!trimmed || !/^https?:\/\//i.test(trimmed) || /[\s\\\u0000-\u001f\u007f]/.test(trimmed)) return null
   try {
     const url = new URL(trimmed)
-    return !url.username && !url.password && (!domain || url.hostname === domain)
+    const hostname = url.hostname.toLowerCase()
+    const publicStyleHost = /^[a-z0-9][a-z0-9.-]*\.[a-z][a-z0-9-]*$/i.test(hostname)
+      && !/\.(localhost|local|internal|test|invalid|example)$/.test(hostname)
+    return publicStyleHost && !url.username && !url.password && (!domain || hostname === domain)
+      && (!url.port || url.port === '80' || url.port === '443')
       && (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : null
   } catch {
     return null

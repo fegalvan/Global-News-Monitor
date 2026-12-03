@@ -32,6 +32,7 @@ FIELD_INDEXES = {
 FIELDS_TO_KEEP = tuple(FIELD_INDEXES)
 
 EXPORT_FILENAME_PATTERN = re.compile(r"(?P<timestamp>\d{14})\.export\.CSV\.zip$")
+MAX_EVENT_MEMBER_BYTES = 64 * 1024 * 1024
 
 
 def parse_export_metadata(export_url: str) -> dict[str, Any]:
@@ -65,11 +66,11 @@ def iter_zip_csv_rows(
 ) -> Iterator[dict[str, Any]]:
     # this iterator keeps row parsing streaming-friendly for bigger exports
     with zipfile.ZipFile(zip_stream) as zipped_file:
-        csv_names = [name for name in zipped_file.namelist() if name.endswith(".CSV")]
-        if not csv_names:
-            raise zipfile.BadZipFile("no csv file found inside the gdelt export zip")
+        members = zipped_file.infolist()
+        if len(members) != 1 or not members[0].filename.endswith(".CSV") or members[0].file_size > MAX_EVENT_MEMBER_BYTES:
+            raise zipfile.BadZipFile("expected one bounded Events CSV member")
 
-        with zipped_file.open(csv_names[0], "r") as csv_file:
+        with zipped_file.open(members[0], "r") as csv_file:
             text_stream = io.TextIOWrapper(csv_file, encoding="utf-8", newline="")
             reader = csv.reader(text_stream, delimiter="\t")
 
