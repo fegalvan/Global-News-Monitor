@@ -1,5 +1,7 @@
 # Global News Monitor API
 
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL and returns JSON rather than exposing the database directly. The collector is independent of this request path. The contract includes explicitly marked v1.3 candidate behavior; the public v1.2 site does not yet provide those additions. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+
 The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
 ## API Endpoints

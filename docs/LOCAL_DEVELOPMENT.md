@@ -1,5 +1,7 @@
 # Run Global News Monitor locally
 
+I originally developed the collector and dashboard as separate local processes. That is still a useful way to edit code and see changes quickly. The Docker rehearsal adds a second option: testing the packaged Linux application in an environment closer to Azure without using the production database. Start with the native setup below for everyday development, or jump to [the Docker rehearsal](#local-docker-rehearsal).
+
 ## Set up your database
 
 ### Requirements
@@ -196,3 +198,28 @@ The test suite covers:
 - catch-up ordering, cooldown, partial-export retry, retention, and coverage
 
 For deployment and historical test results, see the [deployment guide](DEPLOYMENT.md) and [v1.1 validation](V1.1_VALIDATION.md).
+
+## Local Docker rehearsal
+
+The public site uses its own Docker Engine on Azure; Docker Desktop on a workstation is a separate engine. On Windows the Linux backend runs under WSL 2. From a new PowerShell window, check that the local engine is reachable and configured for Linux:
+
+```powershell
+docker version
+docker info --format '{{.OSType}} {{.Architecture}}'
+docker compose version
+```
+
+The tested target is `linux/amd64` (`x86_64`), matching the Azure VM. A working engine does not mean GNM is already running. Compose creates the containers from the images and starts their commands. See [the image-to-container explanation](TECHNICAL_WALKTHROUGH.md#from-an-image-to-a-running-application).
+
+![Isolated v1.3 rehearsal on a workstation](architecture-local.svg)
+
+The base Compose file includes PostgreSQL. The production overlay uses a separate database, so the December 3 rehearsal combined the base and overlay with an isolated local override, restricted local roles, and loopback-only ports. The temporary override, protected restore and credentials are intentionally not tracked. Do not point the production overlay at live credentials to reproduce a local test. For the owner workstation only, the `gnm-v13-linux` rehearsal helper and isolated data already exist under the ignored `downloads/v13-linux/` directory. From the repository root:
+
+```powershell
+& .\downloads\v13-linux\preview.ps1 start
+& .\downloads\v13-linux\preview.ps1 stop
+```
+
+Keep `web`, `api`, and `postgres` running for browsing; the scheduler and optional headline worker can remain stopped to keep a fixed sample. The tested local URL is `https://localhost:8445/` with the rehearsal's own CA. Use the public CA copy at `downloads/v13-linux/root.crt` for verification rather than disabling certificate checks or exposing the preview publicly. These artifacts are workstation-specific, not prerequisites for the native setup above. In Docker Desktop, expand `gnm-v13-linux` to see the containers and their images. Project Stop preserves the named volumes. Do not delete the volumes, protected backup, or disposable-test evidence as routine cleanup.
+
+For a fresh isolated Linux rehearsal, build the checked-in Dockerfiles, create separate local databases and roles, bind web ports to loopback, and verify the exact image and schema before running tests. Use the [deployment runbook](DEPLOYMENT.md#v13-enrichment-and-recovery) and [completed Linux rehearsal](V1.3_LINUX_VALIDATION.md) for the tested topology, permissions, migration-owner session and recovery evidence. Never use the same database for preview, integration tests and migration recovery tests.

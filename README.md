@@ -6,7 +6,7 @@ Global News Monitor helps you see where events are being reported around the wor
 
 The public site runs v1.2.0. [v1.2.0 GitHub release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.2.0) · [v1.2 production validation](docs/V1.2_PRODUCTION_VALIDATION.md)
 
-The local v1.3 candidate adds page titles, headline search, and more pages of coverage. It also speeds up the worldwide map. [See what changed and how it was tested](docs/V1.3_VALIDATION.md)
+The **v1.3 candidate** adds article headlines from GDELT's Knowledge Graph, headline search, six pages of coverage, and faster worldwide map queries. It has completed a local Linux rehearsal; the public site is still on v1.2. [What changed](docs/V1.3_VALIDATION.md) · [Linux test results and remaining rollout checks](docs/V1.3_LINUX_VALIDATION.md)
 
 ## What you can explore
 
@@ -18,23 +18,11 @@ The GDELT Project identifies events in news coverage using automated coding. Its
 
 ## How it works
 
-On the Azure Linux VM, the scheduler runs the Python collector to process GDELT’s 15-minute exports. The collector writes to PostgreSQL with PostGIS on a separate managed Azure server. FastAPI queries that database when the dashboard requests data. Caddy serves the frontend files and forwards API requests over the same HTTPS address. React runs in the visitor’s browser.
+Every 15 minutes a Python scheduler collects GDELT's Events exports, cleans the records and writes them to PostgreSQL with PostGIS. FastAPI queries that database when the dashboard requests data. Caddy serves the React frontend and forwards API requests over the same HTTPS address.
 
-```mermaid
-flowchart LR
-    G["GDELT event exports"] --> P["Python collector"]
-    P -->|Writes records| D["Separate Azure PostgreSQL + PostGIS server"]
-    A -->|Queries| D
-    A --> W["Caddy"]
-    W --> R["React in the browser"]
-    subgraph VM["Azure VM · Docker Compose"]
-      S["Scheduler"] --> P
-      A
-      W
-    end
-```
+![Live v1.2 architecture](docs/architecture-v12.svg)
 
-*Simplified deployment view. The collector and API share the database, while the browser talks to Caddy. PostgreSQL retains 17 days of event detail and 90 days of hourly history in production.*
+I run the application on an Azure Ubuntu VM (IaaS) and use a separate managed Azure PostgreSQL server (PaaS). Docker Compose runs three application containers on the VM, while Azure manages the database platform and backups. PostgreSQL retains 17 days of event detail and 90 days of hourly history in production. The v1.3 candidate adds an independent headline worker using the same backend image. [Technical walkthrough](docs/TECHNICAL_WALKTHROUGH.md) · [Local Docker setup](docs/LOCAL_DEVELOPMENT.md#local-docker-rehearsal).
 
 ## Project notes
 
@@ -45,4 +33,6 @@ flowchart LR
 | How to run and test the project yourself | [Local setup](docs/LOCAL_DEVELOPMENT.md) |
 | Request parameters and response shapes | [API reference](docs/API_REFERENCE.md) |
 | Azure setup, roles, monitoring, backups, and recovery | [Deployment guide](docs/DEPLOYMENT.md) |
-| What was verified at each release | [v1.1 validation](docs/V1.1_VALIDATION.md) · [v1.2 local validation](docs/V1.2_VALIDATION.md) · [v1.2 quality follow-up](docs/V1.2_QUALITY_VALIDATION.md) · [v1.2 production validation](docs/V1.2_PRODUCTION_VALIDATION.md) |
+| What was verified at each release | [v1.1](docs/V1.1_VALIDATION.md) · [v1.2 local](docs/V1.2_VALIDATION.md) · [v1.2 quality](docs/V1.2_QUALITY_VALIDATION.md) · [v1.2 production](docs/V1.2_PRODUCTION_VALIDATION.md) · [v1.3 local](docs/V1.3_VALIDATION.md) · [v1.3 Linux](docs/V1.3_LINUX_VALIDATION.md) |
+| How I investigated source quality and headlines | [News relevance audit](docs/NEWS_RELEVANCE_AUDIT.md) · [Feed research](docs/V1.3_FEED_RESEARCH.md) · [Related coverage](docs/V1.3_RELATED_FOLLOWUP.md) |
+| Production health and security maintenance | [December 2 audit](docs/2026-12-02_PRODUCTION_HEALTH_AUDIT.md) · [Security and maintenance](docs/SECURITY.md) |

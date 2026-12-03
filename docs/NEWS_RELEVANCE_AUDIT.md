@@ -1,5 +1,7 @@
 # News relevance audit for the v1.2 preview
 
+*Context:* Following the original links helped me realize that a reasonable-looking label on the map did not always describe what the publisher actually reported. This audit led to targeted changes in GNM's categories and eventually the headline feature. The results below retain the original sample and its limits.
+
 This audit records the preview before the targeted corrections. [Implementation and validation follow-up](V1.2_QUALITY_VALIDATION.md)
 
 **The reported piece is an obituary.** Both GDELT records turn a reference to military service in Vietnam into apparent current activity there. The audit found two problems in GNM itself as well. Some rules assign Cyber and Crisis labels without enough context, and the parser drops fields the event display needs to explain geographic precision.

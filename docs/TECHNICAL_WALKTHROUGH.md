@@ -1,5 +1,7 @@
 # Global News Monitor technical walkthrough
 
+I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The public site is v1.2.0; the sections marked v1.3 describe the tested local candidate.
+
 ## From an export to a dashboard row
 
 The application collects GDELT 2.0 Event exports. A record encodes an actor, an
@@ -42,6 +44,8 @@ Suppose the collector saves 500 rows and then loses its connection. It needs
 to remember both the rows it saved and whether it finished the file. The
 event identity constraint answers the first question. The export checkpoint
 answers the second.
+
+This is an example of ETL (extract, transform, load): I extract a published file, transform its fields into consistent types, and load the records into PostgreSQL. Being able to retry the same file without doubling the counts is called idempotency. Keeping the original fields alongside the normalized records also gives the data lineage: a way to trace a result back to what was actually supplied.
 
 - [`src/connectors/gdelt/export_client.py`](../src/connectors/gdelt/export_client.py)
   reads the latest export pointer, chooses the Events ZIP, normalizes the
@@ -111,6 +115,8 @@ show as unknown. The event feed exposes both the label and the original code.
 
 ## Persistence and important queries
 
+When I started keeping the data in PostgreSQL, I needed to preserve what GDELT supplied while making it easier to query. Keys connect the original and normalized rows; constraints protect record identity, and indexes help find subsets without reading every row. Transactions let related changes succeed or fail together. An Alembic migration records a change to the database structure so both a fresh database and an upgraded one can reach the same schema.
+
 | Table | Purpose and relationships |
 | --- | --- |
 | `ingestion_runs` | One row per attempted export, with status, counts, and completion time. |
@@ -177,6 +183,8 @@ the coverage-gated matched periods below.
 
 ## Frontend
 
+React runs in the visitor's browser. FastAPI runs on the server: it accepts a country and date range, executes the relevant SQL and returns JSON. TypeScript describes the shape of the returned data; Vite builds the frontend into static files, which Caddy serves in production. The frontend bundle never needs a database password.
+
 Choosing a new country can leave several requests in flight. The browser
 keeps the panels tied to the accepted selection and cancels requests that no
 longer belong to it.
@@ -241,6 +249,20 @@ checkpoints expired. PostgreSQL autovacuum can reuse space from deleted rows.
 Checkpoints, run records, and quality summaries remain as smaller operational
 records. See the [deployment guide](DEPLOYMENT.md) for cost, sizing, and rollout.
 
+### From an image to a running application
+
+A VM provides a whole computer and operating system. A Linux container is an isolated environment for a running process, sharing the host's Linux kernel rather than booting another full operating system. An image contains the files and dependencies needed to create a container. Docker Engine is the software that manages the images and containers.
+
+| Image built from | Services created by Compose | What runs inside |
+| --- | --- | --- |
+| [Backend Dockerfile](../deploy/Dockerfile.api) | `api`, `scheduler`, optional `article_enrichment` | Same Python application, different commands |
+| [Web Dockerfile](../deploy/Dockerfile.web) | `web` | Caddy and the built React files |
+| [Database Dockerfile](../deploy/Dockerfile.postgres) | `postgres` (local only) | PostgreSQL and PostGIS |
+
+[`compose.yaml`](../compose.yaml) defines services, commands, volumes, networking and restart policies. The [Azure overlay](../deploy/compose.azure.yaml) disables the embedded database unless explicitly enabled and supplies separate restricted database connections and additional runtime security settings.
+
+The scheduler illustrates the difference between running an application and scheduling work. Docker keeps the scheduler container running, but the Python script inside runs a cycle, waits for the remainder of the 15-minute interval, then repeats. The optional title worker has its own loop. FastAPI and Caddy remain available for requests; the visible browser checks freshness periodically. The restart policy helps recover a process that exits, but it is not the collection schedule.
+
 In Azure production, Docker Compose on one North Central US VM runs Caddy,
 FastAPI, and [`run_scheduler.py`](../scripts/run_scheduler.py). Caddy
 terminates HTTPS, serves the Vite build, and forwards `/api/` to FastAPI
@@ -248,17 +270,13 @@ over the Compose network. The browser uses one origin for both. The
 only public web ports are Caddy's 80 and 443. SSH accepts keys from an
 operator IP, and FastAPI has no host port.
 
-```mermaid
-flowchart LR
-    Browser -->|HTTPS| Caddy
-    subgraph VM["Azure Ubuntu VM"]
-        Caddy -->|"/api/"| FastAPI
-        Scheduler["15-minute scheduler"]
-    end
-    Scheduler -->|Fetch HTTPS exports| GDELT
-    Scheduler -->|Write over TLS| PostgreSQL["Azure PostgreSQL + PostGIS"]
-    FastAPI -->|Read over TLS| PostgreSQL
-```
+![Live v1.2 architecture: Caddy, FastAPI and scheduler on the VM, PostgreSQL outside it](architecture-v12.svg)
+
+*The arrows show requests and data movement, not a sequence of containers starting.*
+
+### Two Azure services, two management models
+
+Both services are hosted by Azure, but the responsibilities are different. The application VM is **Infrastructure as a Service (IaaS)**: Azure supplies virtual hardware, while I manage Ubuntu, Docker, software updates, and application deployment. The PostgreSQL Flexible Server is **Platform as a Service (PaaS)**: Azure operates the database platform and handles routine maintenance and backups; I still manage data, roles, configuration, schema, and PostGIS. PostGIS is an extension to PostgreSQL, not a third server. The application connects to the database over hostname-verified TLS.
 
 PostgreSQL lives on an Azure Flexible Server with PostGIS. Keeping the
 database separate leaves the 1 GiB VM's memory available for serving
@@ -281,6 +299,14 @@ the patched binary off-host and scanning the packaged Linux image kept
 build-time memory pressure away from the running app.
 The [deployment guide](DEPLOYMENT.md#azure-production-deployment) covers
 the resource sizing, billing meters, and production checks.
+
+### Local rehearsal, ports, and storage
+
+![Local Docker Desktop rehearsal with its own database](architecture-local.svg)
+
+On Windows, Docker Desktop uses WSL 2 to provide the Linux engine. The Azure VM has its own independent Docker Engine. Starting or stopping my local project does not change Azure. The rehearsal combines the production-style overlay with a local override, embedded database, separate credentials, and named volumes. Caddy is the browser's entry point: `8445:443` means port 8445 on the host forwards to port 443 inside the container (HTTPS). `8185:80` maps local HTTP to port 80. The API and database stay on the internal network with no published host ports. Certificate trust for the local site is separate from the public certificate on Azure.
+
+An image is reusable; a named volume is where persistent runtime data lives. PostgreSQL keeps data in `postgres-data`, and Caddy keeps certificate and runtime state in `caddy-data` and `caddy-config`. Stopping the Compose project preserves these volumes; deleting them would remove their associated local state. Azure's managed database storage and backups are independent of the application containers. [Local instructions](LOCAL_DEVELOPMENT.md#local-docker-rehearsal) · [Linux rehearsal](V1.3_LINUX_VALIDATION.md)
 
 ## Where to start when debugging
 
@@ -514,6 +540,10 @@ flowchart LR
     A --> B[Dashboard cards]
 ```
 
+![Planned v1.3 deployment with a separate headline worker](architecture-v13.svg)
+
+The headline worker runs from the same backend image as the API and scheduler. It can be stopped without taking down the rest of the application. This is why I kept enrichment separate: collecting event records is essential, but titles are supplementary metadata.
+
 The worker reads completed Events slots and matches exact trimmed URLs from
 an hour before through 15 minutes after the GKG slot. In automatic mode it
 starts with slots at least 30 minutes old. A title keeps its metadata source
@@ -533,3 +563,6 @@ The card renders the title as plain text and shows the latest matching
 GDELT record time.
 
 For an unfiltered, two-degree worldwide view, `event_world_cells` stores event counts and exact coordinate sums by UTC hour and cell. A statement trigger applies the same changes as inserts, edits, and retention deletes. The viewport combines whole-hour cells with raw points from the at-most-two partial edge hours. Coordinate sums divided by counts preserve the original point centroid. Country or category filters, smaller or crossing viewports, and sub-hour requests use the existing point query. The compatibility analytics map retains its documented 500-cell cap and omitted count. The standalone worldwide viewport continues to return every occupied cell. [Local equivalence checks](V1.3_VALIDATION.md)
+
+
+The Linux rehearsal helped connect the query design to the resource limits. On the same 272,815-point local window, the old grouping took 519 ms and the hourly-cell query took 25 ms, returning the same 2,041 cells. This is a direct SQL comparison, not a claim that every live request became 20 times faster. A country profile with source counts has a different cost: it joins retained records to raw URL data and groups the hosts. The capped local trial returned every sampled request but did not reproduce the earlier Azure timeout. [Measured workload and limits](V1.3_LINUX_VALIDATION.md#real-feed-resource-and-query-checks)

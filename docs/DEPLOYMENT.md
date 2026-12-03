@@ -10,6 +10,8 @@ Production runs v1.2 with revision `0012_category_quality`. Use the
 [production report](V1.2_PRODUCTION_VALIDATION.md) for the measured cutover,
 backfill, and deployed images.
 
+I wanted the site to collect data independently of my computer without turning a portfolio project into an expensive hosting setup. I decided to keep the application on an Azure VM and the data on a separate managed PostgreSQL service. This runbook records the exact setup and recovery steps; the [development journey](DEVELOPMENT_JOURNEY.md#from-sql-to-a-live-site) explains how I arrived at that setup. The v1.3 candidate has completed a [local Linux rehearsal](V1.3_LINUX_VALIDATION.md), not a production deployment.
+
 ## Hosting options evaluated
 
 | Option | Estimated recurring cost | Tradeoff |
@@ -187,6 +189,10 @@ dedicated PostgreSQL 17 Flexible Server on Burstable `Standard_B1ms`.
 The VM has 2 vCPUs, 1 GiB of RAM, and a 64 GiB Premium SSD LRS OS disk
 at tier P6. The database has 32 GiB of storage, seven days of local backups,
 and storage auto-grow, high availability, and geo-redundant backups disabled.
+
+The VM is IaaS: Azure manages the underlying infrastructure while the project owner manages Ubuntu, Docker and application updates. Flexible Server is PaaS: Azure maintains the PostgreSQL platform and backups; the project owner still manages data, roles, configuration and schema changes. PostGIS is an extension inside that database. The two services have separate resource allocations (VM: 2 vCPU/1 GiB; database: 1 vCPU/2 GiB), keeping database work off the application VM.
+
+![Live v1.2 production topology](architecture-v12.svg)
 
 The deployment is in `rg-global-news-monitor-prod`. [Public dashboard](https://global-news-monitor.northcentralus.cloudapp.azure.com/)
 
@@ -571,8 +577,11 @@ Events, and caps memory at 160 MiB and PIDs at 32. The Azure overlay also
 bounds database statements and lock waits. The worker takes its own database
 advisory lock, keeps checkpoints separate, and writes only title metadata
 and its own progress records. The API requires no worker connection. The
-local Windows trial measured the process, but a Linux container run is still
-needed to verify the cgroup limits and image startup.
+local Windows trial measured the process; the subsequent December 3
+[Linux rehearsal](V1.3_LINUX_VALIDATION.md#real-feed-resource-and-query-checks) verified
+startup and the configured cgroup limits, with a 43.1 MiB peak worker memory
+sample, throttling during parsing, and zero OOM events. Production capacity
+and full-retention query performance still need verification.
 
 On a confirmed local database, run one manual pass with
 `python -m src.pipeline.article_enrichment --max-slots 4`. For a retained
@@ -584,6 +593,10 @@ retry. Use the logs to check per-slot title coverage, bytes, and timing.
 The queue log shows age, size, state counts, and latest attempted and
 completed slots within its lookback. These details stay in worker logs
 and database tables.
+
+![Planned v1.3 production topology](architecture-v13.svg)
+
+The fourth application container is optional and does not require another VM. Reuse the validated backend image, keep title collection off at first, and enable it only after Events is healthy. The local-only PostgreSQL image must not be deployed to Azure. Review [remaining security findings and the maintenance checklist](SECURITY.md) before approving the release.
 
 ### Before an approved cutover
 

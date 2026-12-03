@@ -1,5 +1,7 @@
 # Global News Monitor production health audit — December 2, 2026
 
+*Context:* I wanted to see how the dashboard behaved after leaving it to collect for a week. This dated production baseline is what led me to the v1.3 headline and map work. See the [later local validation](V1.3_VALIDATION.md) and [Linux rehearsal](V1.3_LINUX_VALIDATION.md) for what changed; those are not new Azure measurements.
+
 One week after v1.2.0, the public dashboard was reachable, ingestion was fresh, and all 677 expected export slots from the 15:45 UTC release checkpoint through the latest observed slot were complete. The main reporting views returned data, the seven-day comparison withheld a change when the earlier window was incomplete, and the anomaly indicator withheld its score. In the authenticated follow-up, the original three containers were still running with zero restarts or OOM kills. Azure Monitor showed ample CPU credits and storage headroom. The measurements below distinguish public observations, authenticated checks, the November 25 baselines, and projections.
 
 I checked the public endpoints from one Windows client, read the original GDELT export for one fixed slot, and reviewed the repository and its release evidence. Times are UTC except where marked. No production settings, records, credentials, containers, or images were changed, and no preview or diagnostic service was started. The repository change is this report. [Project history](DEVELOPMENT_JOURNEY.md) · [Release measurements](V1.2_PRODUCTION_VALIDATION.md) · [Operations runbook](DEPLOYMENT.md)
