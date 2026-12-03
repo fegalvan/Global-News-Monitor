@@ -65,7 +65,7 @@ def clean_tables(pg_connection):
             cursor.execute(
                 "TRUNCATE TABLE dropped_events, data_quality_audit, normalized_events, raw_events, "
                 "gdelt_export_checkpoints, ingestion_runs, event_hourly_counts, event_history_coverage, "
-                "scheduler_health RESTART IDENTITY CASCADE"
+                "scheduler_health, event_world_cells, article_metadata, article_enrichment_slots RESTART IDENTITY CASCADE"
             )
         yield
 
@@ -711,6 +711,38 @@ def test_world_map_does_not_truncate_occupied_two_degree_cells(dashboard_client,
     assert result["viewport_events"] == len(result["cells"]) == len(events)
 
 
+def test_world_cells_match_points_across_edges_updates_and_deletes(pg_connection):
+    from src.ingestion.dashboard_queries import (
+        EventFilters, fetch_legacy_map, fetch_legacy_map_from_points, fetch_viewport, fetch_viewport_from_points,
+    )
+
+    run_id = uuid4()
+    insert_ingestion_run(pg_connection, run_id=run_id, trigger_mode="manual", status="started")
+    base = _build_event(run_id, "unused")
+    hour = base["event_time_utc"].replace(minute=0, second=0, microsecond=0)
+    filters = EventFilters(hour - timedelta(minutes=10), hour + timedelta(hours=1, minutes=10), None, None)
+    bounds = (-90, -180, 90, 180)
+    insert_raw_and_normalized_batch(pg_connection, [
+        dict(base, dedupe_key=f"world-{index}", event_time_utc=hour + timedelta(minutes=minutes),
+             action_geo_lat=lat, action_geo_long=lon)
+        for index, (minutes, lat, lon) in enumerate([(-5, -90, -180), (0, 90, 180), (10, 0, 0), (69, 2, -2), (70, 4, 5)])
+    ])
+
+    def compare():
+        assert fetch_legacy_map(pg_connection, filters) == fetch_legacy_map_from_points(pg_connection, filters)
+        expected = fetch_viewport_from_points(pg_connection, filters, bounds, 2)
+        actual = fetch_viewport(pg_connection, filters, bounds, 2)
+        assert actual == expected
+        return sum(row["count"] for row in actual)
+
+    assert compare() == 4
+    pg_connection.execute("UPDATE normalized_events SET latitude=12, longitude=22 WHERE latitude=90")
+    assert compare() == 4
+    pg_connection.execute("DELETE FROM normalized_events WHERE latitude=12")
+    assert compare() == 3
+    assert pg_connection.execute("SELECT count(*) AS n FROM event_world_cells WHERE event_count <= 0").fetchone()["n"] == 0
+
+
 def test_health_monitor_counts_missing_and_reports_scheduler(dashboard_client, pg_connection, monkeypatch):
     from src.api import main as api
     monkeypatch.setattr(api, "get_connection", lambda: nullcontext(pg_connection))
@@ -753,6 +785,19 @@ def test_news_coverage_groups_exact_urls_and_checks_scope(dashboard_client, pg_c
     first = body["articles"][0]
     assert (first["url"], first["record_count"], first["category"]) == (source, 2, "diplomacy")
     assert (first["event_code"], first["event_label"]) == ("044", "Meet at a third location")
+    assert first["title"] is None
+
+    pg_connection.execute("""
+        INSERT INTO article_metadata (url_key, url, title, language, metadata_slot, event_export)
+        VALUES (md5(%s), %s, 'Café construction starts', 'fra', %s, %s)
+    """, (source, source, start, start))
+    found = dashboard_client.get("/coverage", params={**filters, "q": "café construction"}).json()
+    assert found["unique_urls"] == 3 and found["search_matches"] == 1
+    assert [(a["url"], a["title"], a["title_source"]) for a in found["articles"]] == [
+        (source, "Café construction starts", "gdelt_gkg")
+    ]
+    assert dashboard_client.get("/coverage", params={**filters, "q": "no such term"}).json()["articles"] == []
+    assert dashboard_client.get("/coverage", params={**filters, "q": "x" * 81}).status_code == 422
 
     filtered = dashboard_client.get("/coverage", params={**filters, "domain": "EXAMPLE.COM", "category": "conflict"}).json()
     assert filtered["unique_urls"] == 3
@@ -763,6 +808,44 @@ def test_news_coverage_groups_exact_urls_and_checks_scope(dashboard_client, pg_c
     monkeypatch.setattr("src.ingestion.coverage_queries.RECORD_LIMIT", 2)
     bounded = dashboard_client.get("/coverage", params=filters).json()
     assert (bounded["inspected_records"], bounded["unique_urls"], bounded["truncated"]) == (2, 1, True)
+
+
+def test_enrichment_retries_without_changing_event_checkpoint(pg_connection, monkeypatch):
+    from src.pipeline import article_enrichment as enrichment
+
+    run_id = uuid4()
+    insert_ingestion_run(pg_connection, run_id=run_id, trigger_mode="manual", status="started")
+    url = "https://example.com/primary"
+    event = dict(_build_event(run_id, "enrich"), raw_payload={"SOURCEURL": url})
+    slot = event["export_time_utc"]
+    later = slot + timedelta(minutes=15)
+    for stamp in (slot, later):
+        insert_checkpoint(pg_connection, "gdelt_events_v2", stamp, "fixture", "fixture", "completed")
+    insert_raw_and_normalized_batch(pg_connection, [event])
+
+    def unavailable(*args):
+        response = Response()
+        response.status_code = 404
+        raise HTTPError(response=response)
+
+    monkeypatch.setattr(enrichment, "download_bounded", unavailable)
+    assert enrichment.enrich_slot(pg_connection, None, slot) == ("unavailable", 0)
+    assert pg_connection.execute("SELECT status FROM article_enrichment_slots").fetchone()["status"] == "unavailable"
+    assert pg_connection.execute("SELECT DISTINCT status FROM gdelt_export_checkpoints").fetchall() == [
+        {"status": "completed"},
+    ]
+
+    title = "Newer headline"
+    monkeypatch.setattr(enrichment, "download_bounded", lambda *args: None)
+    monkeypatch.setattr(enrichment, "read_matching_titles", lambda spool, urls: {url: (title, None, urls[url])})
+    assert enrichment.enrich_slot(pg_connection, None, later) == ("completed", 1)
+    title = "Older headline"
+    assert enrichment.enrich_slot(pg_connection, None, slot) == ("completed", 1)
+    assert enrichment.enrich_slot(pg_connection, None, slot) == ("completed", 1)
+    assert pg_connection.execute("SELECT title, metadata_slot FROM article_metadata").fetchall() == [
+        {"title": "Newer headline", "metadata_slot": later},
+    ]
+    assert pg_connection.execute("SELECT raw_payload FROM raw_events").fetchall() == [{"raw_payload": event["raw_payload"]}]
 
 
 def test_history_category_changes_match_raw_counts_for_complete_adjacent_windows(dashboard_client, pg_connection):

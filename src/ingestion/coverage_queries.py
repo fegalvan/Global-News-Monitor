@@ -13,7 +13,9 @@ SOURCE_HOST = (
 )
 
 
-def fetch_source_coverage(connection, filters: EventFilters, domain: str | None, *, order: str = "recent") -> dict:
+def fetch_source_coverage(
+    connection, filters: EventFilters, domain: str | None, *, order: str = "recent", search: str | None = None,
+) -> dict:
     where, params = filters.where()
     varied = order == "varied" and domain is None
     context_order = "date_trunc('hour', last_seen, 'UTC') DESC, detail DESC, last_seen DESC, latest_id DESC"
@@ -46,8 +48,14 @@ def fetch_source_coverage(connection, filters: EventFilters, domain: str | None,
         ), domains AS (
             SELECT domain, count(*) AS articles, sum(records)::int AS records
             FROM articles GROUP BY domain ORDER BY articles DESC, domain LIMIT 8
-        ), candidate_links AS (
+        ), matching AS (
             SELECT * FROM articles WHERE (%s::text IS NULL OR domain = %s)
+                AND (%s::text IS NULL OR EXISTS (
+                    SELECT FROM article_metadata m WHERE m.url_key = md5(articles.url) AND m.url = articles.url
+                      AND m.title_search @@ plainto_tsquery('simple', %s)
+                ))
+        ), candidate_links AS (
+            SELECT * FROM matching
             ORDER BY last_seen DESC, latest_id DESC LIMIT %s
         ), representatives AS (
             SELECT p.*, n.primary_category AS category, n.event_code, n.actor1_name, n.actor2_name,
@@ -66,7 +74,7 @@ def fetch_source_coverage(connection, filters: EventFilters, domain: str | None,
                                          ORDER BY {context_order}) AS publisher_rank
             FROM detailed
         ), page AS (
-            SELECT *, row_number() OVER (ORDER BY {display_order}) AS position
+            SELECT ranked.*, row_number() OVER (ORDER BY {display_order}) AS position
             FROM ranked ORDER BY position LIMIT 12
         )
         SELECT (SELECT count(*) FROM inspected) AS inspected_records,
@@ -74,12 +82,16 @@ def fetch_source_coverage(connection, filters: EventFilters, domain: str | None,
                (SELECT min(event_time_utc) FROM inspected) AS earliest_inspected,
                (SELECT coalesce(sum(records), 0)::int FROM articles) AS linked_records,
                (SELECT count(*) FROM articles) AS unique_urls,
+               CASE WHEN %s::text IS NOT NULL THEN (SELECT count(*) FROM matching) END AS search_matches,
                (SELECT coalesce(json_agg(domains ORDER BY articles DESC, domain), '[]') FROM domains) AS domains,
                (SELECT coalesce(json_agg(
-                    json_build_object('url', url, 'domain', domain, 'record_count', records,
+                    json_build_object('url', page.url, 'domain', domain, 'record_count', records,
                         'latest_record_time', last_seen, 'category', category, 'event_code', event_code,
                         'actor1_name', actor1_name, 'actor2_name', actor2_name, 'country_name', country_name,
-                        'location_name', location_name, 'geographic_precision', geographic_precision, 'gdelt_id', gdelt_id)
-                    ORDER BY position), '[]') FROM page) AS articles
-        """, (*params, RECORD_LIMIT + 1, RECORD_LIMIT, SOURCE_HOST, domain, domain,
-              CONTEXT_POOL if varied else 12, RECORD_LIMIT))
+                        'location_name', location_name, 'geographic_precision', geographic_precision, 'gdelt_id', gdelt_id,
+                        'title', m.title, 'language', m.language, 'title_source',
+                            CASE WHEN m.title IS NOT NULL THEN 'gdelt_gkg' END)
+                    ORDER BY position), '[]') FROM page
+                    LEFT JOIN article_metadata m ON m.url_key = md5(page.url) AND m.url = page.url) AS articles
+        """, (*params, RECORD_LIMIT + 1, RECORD_LIMIT, SOURCE_HOST, domain, domain, search, search,
+              CONTEXT_POOL if varied else 12, RECORD_LIMIT, search))

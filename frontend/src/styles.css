@@ -335,3 +335,28 @@ tbody tr:hover { background: #182535; }
   .coverage-source-select select { min-height: 2.3rem; min-width: 0; padding: .4rem; color: #ecf3fa;
     border: 1px solid #354659; border-radius: .3rem; background: #101923; }
 }
+.coverage-search {
+  display: grid;
+  gap: .4rem;
+  max-width: 34rem;
+}
+
+.coverage-search > div {
+  display: flex;
+  gap: .45rem;
+}
+
+.coverage-search input {
+  flex: 1;
+  min-width: 0;
+  padding: .45rem;
+  border: 1px solid var(--border);
+  border-radius: .3rem;
+  background: #101923;
+  color: inherit;
+}
+
+.coverage-article-heading a,
+.coverage-article-heading strong {
+  overflow-wrap: anywhere;
+}

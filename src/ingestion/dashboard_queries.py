@@ -181,6 +181,12 @@ def fetch_analytics(connection, filters: EventFilters, *, bucket: str, include_m
 
 
 def fetch_legacy_map(connection, filters: EventFilters):
+    if not filters.country and not filters.category and whole_hours(filters)[0] < whole_hours(filters)[1]:
+        return fetch_world_cells(connection, filters, legacy=True)
+    return fetch_legacy_map_from_points(connection, filters)
+
+
+def fetch_legacy_map_from_points(connection, filters: EventFilters):
     where, params = filters.where()
     return fetch_all(
         connection,
@@ -193,6 +199,38 @@ def fetch_legacy_map(connection, filters: EventFilters):
         """,
         (*params, MAP_CELL_LIMIT),
     )
+
+
+def fetch_world_cells(connection, filters: EventFilters, *, legacy: bool = False):
+    first, last = whole_hours(filters)
+    sources = ["""
+        SELECT y, x, event_count AS n, latitude_sum AS lat, longitude_sum AS lon
+        FROM event_world_cells WHERE hour_utc >= %s AND hour_utc < %s
+    """]
+    params = [first, last]
+    for start, end in ((filters.start, first), (last, filters.end)):
+        if start < end:
+            sources.append("""
+                SELECT least(floor((latitude + 90) / 2), 89)::int,
+                       least(floor((longitude + 180) / 2), 179)::int, 1, latitude, longitude
+                FROM normalized_events WHERE event_time_utc >= %s AND event_time_utc < %s
+                    AND latitude IS NOT NULL AND longitude IS NOT NULL
+            """)
+            params.extend((start, end))
+    if legacy:
+        projection = "(y * 2 - 89)::int AS latitude, (x * 2 - 179)::int AS longitude, sum(n)::bigint AS count"
+        limit = "LIMIT %s"
+        params.append(MAP_CELL_LIMIT)
+    else:
+        projection = """(sum(lat) / sum(n))::double precision AS latitude,
+            (sum(lon) / sum(n))::double precision AS longitude, sum(n)::bigint AS count,
+            (y * 2 - 90)::double precision AS grid_south, (x * 2 - 180)::double precision AS grid_west"""
+        limit = ""
+    return fetch_all(connection, f"""
+        WITH cells AS ({' UNION ALL '.join(sources)})
+        SELECT {projection} FROM cells GROUP BY y, x
+        ORDER BY count DESC, latitude, longitude {limit}
+    """, params)
 
 
 def fetch_freshness(connection):
@@ -245,6 +283,13 @@ def fetch_profile_details(connection, filters: EventFilters, *, include_sources:
 
 
 def fetch_viewport(connection, filters: EventFilters, bounds: tuple[float, float, float, float], degrees: float):
+    first, last = whole_hours(filters)
+    if bounds == (-90, -180, 90, 180) and degrees == 2 and not filters.country and not filters.category and first < last:
+        return fetch_world_cells(connection, filters)
+    return fetch_viewport_from_points(connection, filters, bounds, degrees)
+
+
+def fetch_viewport_from_points(connection, filters: EventFilters, bounds: tuple[float, float, float, float], degrees: float):
     south, west, north, east = bounds
     where, params = filters.where()
     # The normalized table constrains coordinate ranges. Full-world requests

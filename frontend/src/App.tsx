@@ -42,7 +42,8 @@ export default function App() {
   const analytics = board.data?.analytics
   const displayedWindow = board.data?.filters ?? window
   const countries = useMemo(() => board.countries.filter((row) => row.country_code).sort(
-    (a, b) => a.country_name.localeCompare(b.country_name) || a.country_code!.localeCompare(b.country_code!),
+    (a, b) => Number(b.country_code === 'US') - Number(a.country_code === 'US')
+      || a.country_name.localeCompare(b.country_name) || a.country_code!.localeCompare(b.country_code!),
   ), [board.countries])
   const toggleCountry = useCallback((code: string) => setCountry((previous) => previous === code ? '' : code), [])
   const openCountry = useCallback((code: string) => {

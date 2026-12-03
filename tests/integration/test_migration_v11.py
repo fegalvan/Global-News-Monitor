@@ -15,6 +15,7 @@ from sqlalchemy.exc import ProgrammingError
 
 V10 = "0007_idempotency_hardening"
 V11 = "0011_map_index"
+V12 = "0012_category_quality"
 
 
 def test_quality_migration_and_rollback():
@@ -128,14 +129,14 @@ def test_v12_reclassification_updates_rollups_and_reverses_before_ingestion(monk
             with monkeypatch.context() as patch:
                 patch.setattr(categorization, "categorize_event_v12", fail_reclassification)
                 with pytest.raises(RuntimeError, match="Interrupted classification"):
-                    command.upgrade(config, "head")
+                    command.upgrade(config, V12)
 
             assert connection.execute("SELECT version_num FROM alembic_version").fetchone()["version_num"] == V11
             assert connection.execute("SELECT to_regclass('gdelt_event_context') AS tab").fetchone()["tab"] is None
             assert connection.execute("SELECT primary_category FROM normalized_events WHERE event_id = %s",
                                       (event_id,)).fetchone()["primary_category"] == "cyber"
 
-            command.upgrade(config, "head")
+            command.upgrade(config, V12)
             revision = connection.execute("TABLE event_category_revision").fetchone()
             assert revision["corrected_from"] == datetime(2026, 11, 21, 18, tzinfo=timezone.utc)
             assert revision["changed_records"] == 1
@@ -153,7 +154,7 @@ def test_v12_reclassification_updates_rollups_and_reverses_before_ingestion(monk
                                       (event_id,)).fetchone()["primary_category"] == "cyber"
             assert connection.execute("SELECT sum(historical_count) AS n FROM event_hourly_counts WHERE country_code = 'MY' AND primary_category = 'cyber'").fetchone()["n"] == 3
 
-            command.upgrade(config, "head")
+            command.upgrade(config, V12)
             last_id = connection.execute("SELECT last_value FROM normalized_events_event_id_seq").fetchone()["last_value"]
             connection.execute("SELECT nextval('normalized_events_event_id_seq')")
             try:
@@ -172,3 +173,49 @@ def test_v12_reclassification_updates_rollups_and_reverses_before_ingestion(monk
             connection.execute("DELETE FROM raw_events WHERE id = %s", (raw_id,))
             connection.execute("DELETE FROM ingestion_runs WHERE id = %s", (run,))
             connection.execute("DELETE FROM event_hourly_counts WHERE hour_utc = %s AND country_code = 'MY'", (archived,))
+
+
+def test_v13_map_and_metadata_migrations_round_trip():
+    url = os.getenv("TEST_MIGRATION_DATABASE_URL")
+    if not url:
+        pytest.skip("Set TEST_MIGRATION_DATABASE_URL to the dedicated loopback migration database.")
+    target = conninfo_to_dict(url)
+    assert target.get("host") in {"127.0.0.1", "localhost", "::1"}
+    assert target.get("dbname") == "gnm_migration_test"
+    config = Config("alembic.ini")
+    config.attributes["database_url"] = url
+    command.upgrade(config, V12)
+    run = uuid4()
+    with psycopg.connect(url, autocommit=True, row_factory=dict_row) as connection:
+        connection.execute("INSERT INTO ingestion_runs (id,status,trigger_mode) VALUES (%s,'completed','manual')", (run,))
+        inserted = connection.execute("""
+            WITH raw AS (
+                INSERT INTO raw_events (export_time_utc, export_url, ingestion_run_id, dedupe_key, raw_payload)
+                VALUES ('2026-11-24T12:00Z', 'fixture', %s, %s, '{"SOURCEURL":"https://example.org/title"}')
+                RETURNING id, export_time_utc
+            )
+            INSERT INTO normalized_events (raw_event_id,event_time_utc,latitude,longitude,country_name,
+                primary_category,category_confidence,category_reason,source)
+            SELECT id,export_time_utc,-1,180,'Unknown','politics',.72,'fixture','gdelt_events_v2'
+            FROM raw RETURNING event_id,raw_event_id
+        """, (run, str(run))).fetchone()
+        query = "SELECT raw_payload FROM raw_events WHERE id=%s"
+        before = connection.execute(query, (inserted["raw_event_id"],)).fetchone()
+        try:
+            command.upgrade(config, "head")
+            def mapped():
+                return connection.execute("""
+                    SELECT y,x,event_count FROM event_world_cells WHERE hour_utc='2026-11-24T12:00Z'
+                """).fetchall()
+            assert mapped() == [{"y": 44, "x": 179, "event_count": 1}]
+            command.downgrade(config, V12)
+            assert connection.execute("SELECT to_regclass('event_world_cells') AS present").fetchone()["present"] is None
+            assert connection.execute("SELECT to_regclass('article_metadata') AS present").fetchone()["present"] is None
+            assert connection.execute(query, (inserted["raw_event_id"],)).fetchone() == before
+            command.upgrade(config, "head")
+            assert mapped() == [{"y": 44, "x": 179, "event_count": 1}]
+        finally:
+            connection.execute("DELETE FROM normalized_events WHERE event_id=%s", (inserted["event_id"],))
+            connection.execute("DELETE FROM raw_events WHERE id=%s", (inserted["raw_event_id"],))
+            connection.execute("DELETE FROM ingestion_runs WHERE id=%s", (run,))
+            command.downgrade(config, V12)

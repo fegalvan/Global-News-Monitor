@@ -179,10 +179,15 @@ def coverage(
     params: DashboardFilters,
     domain: Annotated[str | None, Query(max_length=253, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z][a-zA-Z0-9-]*$")] = None,
     order: Literal["recent", "varied"] = "recent",
+    q: Annotated[str | None, Query(max_length=80)] = None,
 ):
     filters = params.window()
+    search = q.strip() if q else ""
+    if search and (not any(char.isalnum() for char in search) or len(search.split()) > 10):
+        raise HTTPException(422, "Enter up to ten headline search terms.")
     with get_connection() as connection:
-        result = fetch_source_coverage(connection, filters, domain.lower() if domain else None, order=order)
+        options = {"search": search} if search else {}
+        result = fetch_source_coverage(connection, filters, domain.lower() if domain else None, order=order, **options)
     for article in result["articles"]:
         article["event_label"] = get_event_label(article["event_code"] or "")
     return {"filters": filters, **result}

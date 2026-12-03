@@ -45,6 +45,7 @@ export type Cursor = { before_time: string; before_id: number }
 export type EventPage = { rows: Event[]; next_cursor: Cursor | null }
 export type SourceCoverage = {
   inspected_records: number; linked_records: number; unique_urls: number
+  search_matches?: number | null
   earliest_inspected: string | null; truncated: boolean
   domains: { domain: string; articles: number; records: number }[]
   articles: {
@@ -52,6 +53,7 @@ export type SourceCoverage = {
     category: string; event_label: string
     actor1_name: string | null; actor2_name: string | null; gdelt_id: string | null; event_code: string | null
     country_name: string; location_name: string | null; geographic_precision: Event['geographic_precision']
+    title?: string | null; language?: string | null; title_source?: 'gdelt_gkg' | null
   }[]
 }
 export type Period = Window & { completed: number; expected: number; observed: number }
