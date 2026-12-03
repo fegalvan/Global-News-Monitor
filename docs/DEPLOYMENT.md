@@ -587,6 +587,8 @@ and database tables.
 
 ### Before an approved cutover
 
+Use the [Linux release rehearsal](V1.3_LINUX_VALIDATION.md) for the checked image inventory, local capacity evidence, and open security findings. Use the migration owner's one-off session with an explicit lock timeout. The API service's default session is read-only, including when its command is overridden.
+
 1. Capture the production baseline and verify a protected backup by restoring
    it into an isolated environment. Rehearse revisions `0013_world_map`,
    `0014_article_metadata`, and `0015_article_operations` against that copy.
