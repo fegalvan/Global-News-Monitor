@@ -1,8 +1,9 @@
 FROM python:3.12-slim-trixie
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
-# Apply compression library security updates that reach Debian ahead of the base image.
-RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 \
+# Apply Debian security updates available before the base image is refreshed.
+RUN apt-get update && apt-get install -y --no-install-recommends --only-upgrade \
+        zlib1g libzstd1 libssl3t64 openssl openssl-provider-legacy \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --upgrade pip==26.2 \
