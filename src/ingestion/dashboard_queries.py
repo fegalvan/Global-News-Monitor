@@ -262,11 +262,8 @@ def fetch_profile_details(connection, filters: EventFilters, *, include_sources:
         connection,
         f"""
         WITH details AS (
-            SELECT nullif(r.action_geo_full_name, '') AS location,
-                   CASE WHEN %s THEN lower(substring(btrim(r.raw_payload ->> 'SOURCEURL')
-                       from '(?i)^https?://([a-z0-9.-]+)(?::[0-9]{{1,5}})?(?:[/;?#]|$)')) END AS host
-            FROM normalized_events n JOIN raw_events r ON n.raw_event_id = r.id
-            WHERE {where.replace("event_time_utc", "n.event_time_utc")}
+            SELECT location_name AS location, CASE WHEN %s THEN source_host END AS host
+            FROM event_country_profile WHERE {where}
         ),
         grouped AS (
             SELECT grouping(host) AS locations, coalesce(host, location) AS label, count(*) AS count

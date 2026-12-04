@@ -220,12 +220,19 @@ def test_v13_map_and_metadata_migrations_round_trip():
                     SELECT y,x,event_count FROM event_world_cells WHERE hour_utc='2026-11-24T12:00Z'
                 """).fetchall()
             assert mapped() == [{"y": 44, "x": 179, "event_count": 1}]
+            def profile():
+                return connection.execute(
+                    "SELECT source_host FROM event_country_profile WHERE raw_event_id=%s", (inserted["raw_event_id"],),
+                ).fetchone()
+            assert profile() == {"source_host": "example.org"}
             command.downgrade(config, V12)
             assert connection.execute("SELECT to_regclass('event_world_cells') AS present").fetchone()["present"] is None
             assert connection.execute("SELECT to_regclass('article_metadata') AS present").fetchone()["present"] is None
+            assert connection.execute("SELECT to_regclass('event_country_profile') AS present").fetchone()["present"] is None
             assert connection.execute(query, (inserted["raw_event_id"],)).fetchone() == before
             command.upgrade(config, "head")
             assert mapped() == [{"y": 44, "x": 179, "event_count": 1}]
+            assert profile() == {"source_host": "example.org"}
         finally:
             connection.execute("DELETE FROM normalized_events WHERE event_id=%s", (inserted["event_id"],))
             connection.execute("DELETE FROM raw_events WHERE id=%s", (inserted["raw_event_id"],))

@@ -694,6 +694,41 @@ def test_map_and_profile_endpoints_are_bounded(dashboard_client, dashboard_windo
     assert {"country_code": "GB", "country_name": "Gabon"} in catalog
 
 
+def test_country_profile_projection_preserves_filters_and_tracks_changes(dashboard_client, dashboard_window, pg_connection):
+    filters = {**dashboard_window, "country": "CA", "category": "conflict"}
+
+    def profile(**options):
+        response = dashboard_client.get("/country-profile", params={**filters, **options})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    initial = profile()
+    assert initial["locations"] == [{"label": "Washington, DC", "count": 1}]
+    assert initial["sources"] == [{"label": "report.example", "count": 1}]
+    assert profile(include_sources=False)["sources"] == []
+    raw_id = pg_connection.execute("SELECT id FROM raw_events WHERE dedupe_key='other-country'").fetchone()["id"]
+
+    with pg_connection.transaction(force_rollback=True):
+        pg_connection.execute(
+            "UPDATE raw_events SET action_geo_full_name='', raw_payload=jsonb_build_object('SOURCEURL', %s::text) WHERE id=%s",
+            ("https://Revised.Example:8443/record", raw_id),
+        )
+        assert profile()["locations"] == []
+        assert profile()["sources"] == [{"label": "revised.example", "count": 1}]
+        pg_connection.execute("UPDATE normalized_events SET primary_category='politics' WHERE raw_event_id=%s", (raw_id,))
+        assert profile()["sources"] == []
+        assert profile(category="politics")["sources"] == [{"label": "revised.example", "count": 1}]
+        pg_connection.execute("UPDATE normalized_events SET event_time_utc=%s WHERE raw_event_id=%s", (dashboard_window["end"], raw_id))
+        assert profile(category="politics")["sources"] == []
+
+    assert profile() == initial
+    pg_connection.execute("DELETE FROM normalized_events WHERE raw_event_id=%s", (raw_id,))
+    assert profile()["sources"] == []
+    assert pg_connection.execute(
+        "SELECT 1 FROM event_country_profile WHERE raw_event_id=%s", (raw_id,),
+    ).fetchone() is None
+
+
 def test_world_map_does_not_truncate_occupied_two_degree_cells(dashboard_client, pg_connection):
     run_id = uuid4()
     insert_ingestion_run(pg_connection, run_id=run_id, trigger_mode="manual", status="started")
