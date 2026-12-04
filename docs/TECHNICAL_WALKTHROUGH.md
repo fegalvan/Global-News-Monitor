@@ -1,6 +1,6 @@
 # Global News Monitor technical walkthrough
 
-I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The public site is v1.2.0; the sections marked v1.3 describe the tested local candidate.
+I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The public site runs v1.3.0. The [production validation](V1.3_PRODUCTION_VALIDATION.md) dates and scopes the live measurements.
 
 ## From an export to a dashboard row
 
@@ -521,7 +521,7 @@ payload stays intact. If verified type `0` conflicts with stored map coordinates
 the normalized coordinates and geolocated count are corrected together.
 [Backfill and rollback rehearsal](V1.2_QUALITY_VALIDATION.md#migration-recovery-and-archive-limits)
 
-## Page titles and worldwide map queries in the v1.3 candidate
+## Page titles and worldwide map queries in v1.3
 
 When a CAMEO action like “Make a visit” is all a card has, the reader still
 has to open the link to learn what it is about. The optional article worker
@@ -540,7 +540,7 @@ flowchart LR
     A --> B[Dashboard cards]
 ```
 
-![Planned v1.3 deployment with a separate headline worker](architecture-v13.svg)
+![Live v1.3 deployment with a separate headline worker](architecture-v13.svg)
 
 The headline worker runs from the same backend image as the API and scheduler. It can be stopped without taking down the rest of the application. This is why I kept enrichment separate: collecting event records is essential, but titles are supplementary metadata.
 
@@ -565,4 +565,6 @@ GDELT record time.
 For an unfiltered, two-degree worldwide view, `event_world_cells` stores event counts and exact coordinate sums by UTC hour and cell. A statement trigger applies the same changes as inserts, edits, and retention deletes. The viewport combines whole-hour cells with raw points from the at-most-two partial edge hours. Coordinate sums divided by counts preserve the original point centroid. Country or category filters, smaller or crossing viewports, and sub-hour requests use the existing point query. The compatibility analytics map retains its documented 500-cell cap and omitted count. The standalone worldwide viewport continues to return every occupied cell. [Local equivalence checks](V1.3_VALIDATION.md)
 
 
-The Linux rehearsal helped connect the query design to the resource limits. On the same 272,815-point local window, the old grouping took 519 ms and the hourly-cell query took 25 ms, returning the same 2,041 cells. This is a direct SQL comparison, not a claim that every live request became 20 times faster. A country profile with source counts has a different cost: it joins retained records to raw URL data and groups the hosts. The capped local trial returned every sampled request but did not reproduce the earlier Azure timeout. [Measured workload and limits](V1.3_LINUX_VALIDATION.md#real-feed-resource-and-query-checks)
+The Linux rehearsal helped connect the query design to the resource limits. On the same 272,815-point local window, the old grouping took 519 ms and the hourly-cell query took 25 ms, returning the same 2,041 cells. Those timings cover the direct SQL comparison. [Measured workload and limits](V1.3_LINUX_VALIDATION.md#real-feed-resource-and-query-checks)
+
+The country profile needs a different set of fields. Its locations and publisher hosts both came from raw records, so a seven-day US query reached back into the raw table more than 185,000 times even when the caller left out sources. Revision `0016_country_profile` stores a small projection keyed by event identity. An index on country and event time finds the records for the window. PostgreSQL keeps the projection current within the ingestion transaction and removes expired rows through the foreign key. The API can read the projection under the same restricted role. The window, category filter, grouping, and ranking remain those of the original query. [Country-profile execution plans and timings](V1.3_PRODUCTION_VALIDATION.md#seven-day-country-profiles)

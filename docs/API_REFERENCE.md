@@ -1,6 +1,6 @@
 # Global News Monitor API
 
-**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL and returns JSON rather than exposing the database directly. The collector is independent of this request path. The contract includes explicitly marked v1.3 candidate behavior; the public v1.2 site does not yet provide those additions. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. This contract describes the public v1.3 API. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
 
 The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
@@ -46,7 +46,7 @@ classification labels and source links as references to the reporting used by GD
 The existing `/latest`, `/stats`, `/health`, and `/health/ready` routes retain
 their response shapes.
 
-In the v1.3 candidate, coverage articles also return nullable `title`, `language`,
+Coverage articles also return nullable `title`, `language`,
 and `title_source` (`gdelt_gkg`). The optional `q` searches available titles in
 the ordinary inspected slice and selected domain, with at most 80 characters
 and ten whitespace-delimited terms. Search uses PostgreSQL's simple tokenization

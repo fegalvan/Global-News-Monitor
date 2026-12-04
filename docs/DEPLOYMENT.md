@@ -5,12 +5,13 @@ See the [Azure runbook](#azure-production-deployment) for the deployed services,
 rollout commands, and security checks. Hosting estimates are in USD and were
 checked November 23, 2026. Taxes, domain renewals, and usage overages may add cost.
 
-Production runs v1.2 with revision `0012_category_quality`. Use the
-[v1.2 procedure](#v12-migration-and-rollback) for future recovery and the
-[production report](V1.2_PRODUCTION_VALIDATION.md) for the measured cutover,
-backfill, and deployed images.
+Production uses migration revision `0016_country_profile`. See the
+[v1.3 procedure](#v13-enrichment-and-recovery) for rollout and recovery and the
+[production report](V1.3_PRODUCTION_VALIDATION.md) for the current stage,
+measured cutover, and deployed images. The [v1.2 report](V1.2_PRODUCTION_VALIDATION.md)
+preserves the earlier backfill and category migration evidence.
 
-I wanted the site to collect data independently of my computer without turning a portfolio project into an expensive hosting setup. I decided to keep the application on an Azure VM and the data on a separate managed PostgreSQL service. This runbook records the exact setup and recovery steps; the [development journey](DEVELOPMENT_JOURNEY.md#from-sql-to-a-live-site) explains how I arrived at that setup. The v1.3 candidate has completed a [local Linux rehearsal](V1.3_LINUX_VALIDATION.md), not a production deployment.
+I wanted the site to collect data independently of my computer without turning a portfolio project into an expensive hosting setup. I decided to keep the application on an Azure VM and the data on a separate managed PostgreSQL service. This runbook records the setup and recovery steps. The [development journey](DEVELOPMENT_JOURNEY.md#from-sql-to-a-live-site) explains how I arrived at that setup.
 
 ## Hosting options evaluated
 
@@ -580,8 +581,9 @@ and its own progress records. The API requires no worker connection. The
 local Windows trial measured the process; the subsequent December 3
 [Linux rehearsal](V1.3_LINUX_VALIDATION.md#real-feed-resource-and-query-checks) verified
 startup and the configured cgroup limits, with a 43.1 MiB peak worker memory
-sample, throttling during parsing, and zero OOM events. Production capacity
-and full-retention query performance still need verification.
+sample, throttling during parsing, and zero OOM events. See the
+[production capacity measurements](V1.3_PRODUCTION_VALIDATION.md) for the
+deployment window. Full-retention behavior needs longer observation.
 
 On a confirmed local database, run one manual pass with
 `python -m src.pipeline.article_enrichment --max-slots 4`. For a retained
@@ -594,7 +596,7 @@ The queue log shows age, size, state counts, and latest attempted and
 completed slots within its lookback. These details stay in worker logs
 and database tables.
 
-![Planned v1.3 production topology](architecture-v13.svg)
+![Live v1.3 production topology](architecture-v13.svg)
 
 The fourth application container is optional and does not require another VM. Reuse the validated backend image, keep title collection off at first, and enable it only after Events is healthy. The local-only PostgreSQL image must not be deployed to Azure. Review [remaining security findings and the maintenance checklist](SECURITY.md) before approving the release.
 
@@ -604,10 +606,12 @@ Use the [Linux release rehearsal](V1.3_LINUX_VALIDATION.md) for the capacity bas
 
 1. Capture the production baseline and verify a protected backup by restoring
    it into an isolated environment. Rehearse revisions `0013_world_map`,
-   `0014_article_metadata`, and `0015_article_operations` against that copy.
+   `0014_article_metadata`, `0015_article_operations`, and
+   `0016_country_profile` against that copy.
    Measure migration duration and watch lock waits. The world-cell build
-   reads normalized rows and the URL index build reads retained raw URLs.
-   Compare raw and normalized fingerprints, hourly counts, and world cells.
+   reads normalized rows, the URL index build reads retained raw URLs, and
+   the profile projection joins both tables. Compare raw and normalized
+   fingerprints, hourly counts, world cells, and profile rows.
 2. Build and scan the exact production Linux images from the approved
    commit with the production Dockerfiles. Record image IDs and resolved
    dependencies. Exercise the Compose overlay, the intended API and worker
@@ -626,8 +630,10 @@ Use the [Linux release rehearsal](V1.3_LINUX_VALIDATION.md) for the capacity bas
    database.
 4. Switch images, confirm readiness, and resume Events. Verify consecutive
    automatic Events exports, exact aggregates, and the application with the
-   worker still off. Then activate the worker for a short trial and compare
-   resource use, scheduler timing, and API tail latency with the baseline.
+   worker still off. Observe at least two consecutive automatic Events runs
+   before activation. Then verify at least four scheduled intervals with
+   both workers enabled and compare resource use, scheduler timing, and API
+   latency with the baseline.
    Use its logs to review sample coverage, retries, and transfer before a
    wider historical run.
 
@@ -643,7 +649,13 @@ Stopping the worker leaves Events, Caddy, the API, and existing titles available
 
 If the application needs to roll back, stop the worker and switch back to the
 verified v1.2 images with the additive schema in place. This preserves titles
-and checkpoint state. A later downgrade of `0015_article_operations` drops
+and checkpoint state. Use the retained v1.2 Compose source and re-tag its
+verified images as `global-news-monitor-backend:latest` and `app-web:latest`.
+Bring up `api`, `web`, and `scheduler` with `--no-build` under project `app`.
+Keep the original `.env` protections and Caddy volumes. Confirm readiness,
+the running image IDs, and the next scheduled export before closing recovery.
+Revision `0016_country_profile` can be downgraded to remove its derived
+projection if separately needed. A later downgrade of `0015_article_operations` drops
 the URL lookup index and attempt measurements. Downgrading
 `0014_article_metadata` removes rebuildable titles and checkpoints.
 Downgrading `0013_world_map` removes rebuildable cell summaries. Keep the
