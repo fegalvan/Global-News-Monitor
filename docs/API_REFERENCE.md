@@ -164,7 +164,17 @@ A `domain` narrows the link list and uses recent order. Totals and domain
 counts describe the same inspected sample for either order. Historic links
 only exist where the 17-day event detail is retained.
 
-**Reporting history.** The comparison windows end on a complete UTC-hour
+### Local v1.4 additions
+
+The v1.3 fields and request parameters are unchanged. Each `/analytics` coverage bucket also returns `expired_exports`, the number of expected slots whose checkpoint is now expired. These slots are excluded from `completed_exports`. Subtract both counts from `expected_exports` to find the remaining missing or unfinished slots.
+
+In `/history`, each comparison period and daily row adds `retained`, the number of matching records still available for detail queries. It may be smaller than `observed`, the historical total. Neither count guarantees a usable source URL.
+
+Each comparison with non-null `absolute_change` adds `country_shares`. Its `previous_total` and `current_total` include all worldwide records for the requested category, including unknown locations. Each item in `rows` contains `country_code`, `country_name`, `previous`, `current`, `previous_retained`, `current_retained` and signed `change_points`. The array contains up to five mapped countries ordered by absolute percentage-point change, then code. A country filter restricts the rows before ranking. The array is empty if either worldwide total is below 20 or no eligible country has 20 records in either period. Incomplete or incompatible comparisons omit the object. [Example and calculation](TECHNICAL_WALKTHROUGH.md#when-a-count-rises-and-a-share-falls)
+
+### Reporting history
+
+The comparison windows end on a complete UTC-hour
 boundary. `absolute_change` is null when either window lacks a completed
 source export. `percent_change` also requires at least 20 records in the
 previous period. When querying all categories, `category_changes` gives

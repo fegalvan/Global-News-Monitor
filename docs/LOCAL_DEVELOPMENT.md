@@ -12,8 +12,9 @@ I originally developed the collector and dashboard as separate local processes. 
   On Windows, the PostgreSQL installer and Stack Builder provide both components.
 
 Create a dedicated database, such as `global_news_monitor`, using your local
-PostgreSQL tools. For integration tests, create a second database such as
-`global_news_monitor_test`.
+PostgreSQL tools. The full test suite needs two more databases on loopback,
+one for integration tests and one for migration recovery. Both must be
+disposable. Check the server, database and role before migrating or testing.
 
 ### Install dependencies
 
@@ -40,6 +41,7 @@ Optional:
 
 ```env
 TEST_DATABASE_URL=postgresql://username:password@localhost:5432/global_news_monitor_test
+TEST_MIGRATION_DATABASE_URL=postgresql://username:password@localhost:5432/gnm_migration_test_local
 INGEST_BATCH_SIZE=500
 INGEST_READINESS_MAX_AGE_MINUTES=60
 ```
@@ -143,7 +145,10 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite, usually `http://localhost:5173`. To keep
+Open the local URL printed by Vite, usually `http://localhost:5173`. A single
+export is enough to check records and links. The first 24-hour comparison
+needs two consecutive days of complete exports. You can check available
+days under **Trends → Daily counts and source updates**. To keep
 data arriving while you use the dashboard, run
 `python scripts/run_scheduler.py` in a third terminal from the repository root.
 

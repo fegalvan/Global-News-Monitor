@@ -444,6 +444,28 @@ The Goldstein score describes an event code's expert-assigned conflict or
 cooperation weight. It supports descriptive actor-pair summaries with those
 limits in mind.
 
+### When a count rises and a share falls
+
+In the local archive, GDELT coded 6,128 records with a UK location on December 2, 2026, and 6,258 on December 3. That’s 130 more records. But the worldwide total grew faster, from 112,725 to 116,455. The UK went from 5.44% of the records to 5.37%. The change was about −0.06 percentage points, calculated before rounding either share. [Local v1.4 check](V1.4_VALIDATION.md)
+
+The two numbers answer different questions. The count tells you how much coverage the collection picked up for that place. The share tells you how much of the collection it accounted for. In the v1.4 comparison, each period uses its own denominator.
+
+$$
+\text{change in percentage points} =
+100\left(\frac{\text{current country count}}{\text{current worldwide count}}
+- \frac{\text{previous country count}}{\text{previous worldwide count}}\right)
+$$
+
+Choosing a category narrows both counts in each fraction. Choosing a country narrows the display while keeping the worldwide denominator, including records without a mapped country. The query groups the hourly counts by country code in the same database snapshot as the comparison. It skips incomplete windows and respects the category revision boundary. Each worldwide total needs at least 20 records, and a country needs 20 in at least one period. This lets a country go from zero to 20 without dividing by zero. The cutoff limits very small groups. It doesn't establish statistical significance.
+
+The worldwide view shows up to five countries in order of absolute change in share. A selected country can appear even if it falls outside that list. More reporting on one place can push other shares down. A change in GDELT's mix of sources or repeated records from one article can also move the result.
+
+### Which days still have articles?
+
+The hourly table keeps two counts. A record adds one to both `historical_count` and `live_count`. When the collector removes it during retention cleanup, the historical count stays and the live count drops. Trends uses the first for comparisons and the second to decide where to offer links. An export can expire before the last batch of its records is removed. This explains how an old window can still have links while the overview chart has gaps.
+
+The daily table lets you check the 96 expected quarter-hour exports for each UTC day. A complete day with no matches has a count of zero. On a day with gaps, you can still inspect retained records without treating them as a daily total. Opening a count fixes the time window and keeps the place and category. Links from Trends leave out any earlier headline search so it can't quietly hide the evidence.
+
 ## Finding the news coverage behind a change
 
 The Events export includes `SOURCEURL`, the first news reference GDELT
@@ -475,6 +497,8 @@ many similar records offer little evidence about whether an article supports
 the coded event, so neither receives a special boost. A source filter uses
 recent order. Both views show the latest matching record for each link and use
 the same input counts. The API event list still exposes individual records.
+
+The local v1.4 source table compares each hostname's share of distinct URLs with its share of records that have a link. In the December 24 Brazil sample, one host supplied 16 of 59 links (27.1%) and accounted for 76 of 241 linked records (31.5%). A link that appears in five records counts once in the first column and five times in the second. The totals come from the inspected sample before searching headlines or selecting a host. Different hostnames can belong to the same publisher. [Local sample and scope](V1.4_VALIDATION.md)
 
 When both matched periods have full source coverage and consistent category
 rules, v1.2 subtracts previous counts from current counts for each category.

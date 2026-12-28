@@ -6,6 +6,8 @@ Global News Monitor helps you see where events are being reported around the wor
 
 The public site runs **v1.3.0**. This release adds headlines from GDELT's Knowledge Graph, headline search, six pages of source links, and faster worldwide maps and country profiles. [v1.3.0 GitHub release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.3.0) · [Production validation](docs/V1.3_PRODUCTION_VALIDATION.md)
 
+**Trying v1.4 locally?** Open **Trends** to see which countries gained or lost share of worldwide reporting. A country's count can rise while its share falls. [See an example with the UK](docs/TECHNICAL_WALKTHROUGH.md#when-a-count-rises-and-a-share-falls) · [Local checks](docs/V1.4_VALIDATION.md)
+
 ## What you can explore
 
 - Use the **map** or country selector to see where event records are concentrated. A country profile shows its most reported locations and opens a country-specific view of the coverage.
