@@ -961,6 +961,44 @@ def test_history_category_changes_match_raw_counts_for_complete_adjacent_windows
     pg_connection.execute("DELETE FROM event_history_coverage WHERE export_time_utc = %s", (split,))
     incomplete = dashboard_client.get("/history", params={"end": end.isoformat()}).json()
     assert incomplete["comparison_24h"]["category_changes"] == []
+    assert "country_shares" not in incomplete["comparison_24h"]
+
+
+def test_history_country_shares_match_filtered_records_and_track_retention(dashboard_client, pg_connection):
+    end = datetime(2026, 3, 15, tzinfo=timezone.utc)
+    split = end - timedelta(days=1)
+    start = end - timedelta(days=2)
+    pg_connection.execute("""
+        INSERT INTO event_history_coverage
+        SELECT stamp FROM generate_series(%s::timestamptz - interval '336 hours',
+            %s::timestamptz - interval '15 minutes', interval '15 minutes') stamp
+    """, (end, end))
+    run_id = uuid4()
+    insert_ingestion_run(pg_connection, run_id=run_id, trigger_mode="manual", status="started")
+    common = _build_event(run_id, "unused")
+    insert_raw_and_normalized_batch(pg_connection, [
+        dict(common, dedupe_key=f"share-{group}-{n}", action_geo_country_code=code, country_name=name,
+             primary_category=category, event_time_utc=stamp)
+        for group, (stamp, code, name, category, size) in enumerate([
+            (start, "CA", "Canada", "conflict", 20), (start, "US", "United States", "conflict", 20),
+            (split, "CA", "Canada", "conflict", 30), (split, None, "Unknown", "conflict", 50),
+            (split, "CA", "Canada", "politics", 10), (end, "CA", "Canada", "conflict", 10),
+        ]) for n in range(size)
+    ])
+    params = {"end": (end + timedelta(minutes=29)).isoformat(), "category": "conflict", "country": "CA"}
+    body = dashboard_client.get("/history", params=params).json()
+    comparison = body["comparison_24h"]
+    assert (comparison["current"]["observed"], comparison["previous"]["observed"]) == (30, 20)
+    shares = comparison["country_shares"]
+    assert (shares["current_total"], shares["previous_total"]) == (80, 40)
+    assert shares["rows"] == [dict(country_code="CA", country_name="Canada", previous=20, current=30,
+                                   current_retained=30, previous_retained=20, change_points=-12.5)]
+    assert body["comparison_7d"]["country_shares"]["rows"] == []
+    pg_connection.execute("SET LOCAL gnm.retention_cleanup = 'on'")
+    pg_connection.execute("DELETE FROM normalized_events WHERE event_time_utc < %s", (split,))
+    archived = dashboard_client.get("/history", params=params).json()["comparison_24h"]
+    assert archived["previous"]["retained"] == 0 and archived["previous"]["observed"] == 20
+    assert archived["country_shares"]["rows"][0] == {**shares["rows"][0], "previous_retained": 0}
 
 
 def test_legacy_momentum_uses_hourly_rates_on_both_sides(pg_connection):
@@ -1068,4 +1106,6 @@ def test_archived_rule_boundary_preserves_world_totals_but_withholds_category_ch
     assert overall["comparison_24h"]["category_rules_changed"]
     assert "category_changes" not in overall["comparison_24h"]
     assert filtered["comparison_24h"]["absolute_change"] is None
+    assert "country_shares" not in filtered["comparison_24h"]
+    assert "country_shares" in overall["comparison_24h"]
     assert filtered["daily"][-1]["count"] == 0 and filtered["daily"][-2]["count"] is None

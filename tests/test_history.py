@@ -1,4 +1,4 @@
-from src.ingestion.history_queries import compare_periods, reporting_anomaly
+from src.ingestion.history_queries import compare_periods, country_shares, reporting_anomaly
 
 
 def period(count, completed=96, expected=96):
@@ -31,3 +31,27 @@ def test_anomaly_suppresses_sparse_and_small_changes():
     assert reporting_anomaly(period(29), [period(20)] * 8)["status"] == "within_threshold"
     assert reporting_anomaly(period(145), [period(100)] * 8)["status"] == "within_threshold"
     assert reporting_anomaly(period(100), [period(n) for n in range(20, 100, 10)])["score"] < 3.5
+
+
+def test_shares_rank_exact_differences_and_keep_unknowns_in_totals():
+    rows = [
+        {"country_code": code, "previous": previous, "current": current}
+        for code, previous, current in [("US", 20, 30), ("CA", 10, 30), ("", 70, 140)]
+    ]
+    result = country_shares(rows, None)
+    assert (result["previous_total"], result["current_total"]) == (100, 200)
+    assert [(r["country_code"], r["change_points"]) for r in result["rows"]] == [("CA", 5), ("US", -5)]
+    assert country_shares(rows, "US")["rows"] == result["rows"][1:]
+
+
+def test_shares_guard_both_totals_and_allow_new_and_disappearing_countries():
+    new = {"country_code": "US", "current": 20, "previous": 0}
+    old = {"country_code": "CA", "current": 0, "previous": 20}
+    for row in (new, old):
+        assert country_shares([row], None)["rows"] == []
+        assert country_shares([row, {"country_code": "", "current": 19, "previous": 19}], None)["rows"] == []
+    assert [r["change_points"] for r in country_shares([new, old], None)["rows"]] == [-100, 100]
+    small = {"country_code": "FR", "current": 19, "previous": 0}
+    assert country_shares([new, old, small], "FR")["rows"] == []
+    tied = [dict(new, country_code=code) for code in ("US", "CA", "FR", "UK", "MX", "VM")]
+    assert len(country_shares(tied + [dict(old, country_code="")], None)["rows"]) == 5
