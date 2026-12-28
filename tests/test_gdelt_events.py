@@ -78,77 +78,34 @@ def test_read_zip_csv_rows_parses_in_memory_zip():
     ]
 
 
-# this test checks fetch_latest_events without hitting the real internet
-# we use monkeypatch to replace network calls with fake ones
-def test_fetch_latest_events_returns_list_when_mocked(monkeypatch):
+def test_legacy_names_use_the_same_client_and_parser():
+    from src.connectors.gdelt import export_client, export_parser
 
-    # pretend this is what the parser returns
-    expected_events = [{"Actor1Name": "POLICE", "EventCode": "190"}]
-
-    # fake response object that looks like what requests returns
-    class FakeResponse:
-        def __init__(self, text="", content=b""):
-            self.text = text
-            self.content = content
-
-        # real requests responses have this method so we include it
-        def raise_for_status(self):
-            return None
-
-    # fake session that replaces requests.Session
-    class FakeSession:
-
-        # this replaces the network request
-        def get(self, url, headers=None, timeout=None):
-            return FakeResponse(content=b"fake-zip-content")
-
-    # replace requests.Session with our fake version
-    monkeypatch.setattr(gdelt_events.requests, "Session", lambda: FakeSession())
-
-    # replace the function that normally fetches the gdelt url
-    monkeypatch.setattr(
-        gdelt_events,
-        "_get_export_zip_url",
-        lambda session: "http://example.com/20240101000000.export.CSV.zip",
-    )
-
-    # replace the parser with one that returns our fake data
-    monkeypatch.setattr(gdelt_events, "_read_zip_csv_rows", lambda zip_bytes: expected_events)
-    monkeypatch.setattr(gdelt_events, "download_export_zip", lambda url, session: b"fake-zip-content")
-
-    # run the function
-    events = gdelt_events.fetch_latest_events()
-
-    # make sure it returned a list
-    assert isinstance(events, list)
-
-    # and that the data matches what we mocked
-    assert events == expected_events
+    for name in gdelt_events.__all__:
+        target = getattr(export_client, name, None)
+        if target is None:
+            target = getattr(export_parser, name.lstrip("_"))
+        assert getattr(gdelt_events, name) is target
 
 
 def test_fetch_latest_events_closes_created_session(monkeypatch):
-    closed = {"value": False}
+    from src.connectors.gdelt import export_client
 
     class FakeSession:
+        closed = False
+
         def close(self):
-            closed["value"] = True
+            self.closed = True
 
-    monkeypatch.setattr(gdelt_events.requests, "Session", lambda: FakeSession())
-    monkeypatch.setattr(
-        gdelt_events,
-        "get_latest_export_metadata",
-        lambda session: {"export_url": "http://example.com/20240101000000.export.CSV.zip"},
-    )
-    monkeypatch.setattr(
-        gdelt_events,
-        "fetch_export_rows",
-        lambda export_url, session=None: [{"ok": True}],
-    )
+    session = FakeSession()
+    url = "https://data.gdeltproject.org/gdeltv2/20240101000000.export.CSV.zip"
+    monkeypatch.setattr(export_client.requests, "Session", lambda: session)
+    monkeypatch.setattr(export_client, "_get_export_zip_url", lambda session: url)
+    monkeypatch.setattr(export_client, "download_export_zip", lambda url, session: b"fake zip")
+    monkeypatch.setattr(export_client, "read_zip_csv_rows", lambda data: [{"parsed": data}])
 
-    events = gdelt_events.fetch_latest_events()
-
-    assert events == [{"ok": True}]
-    assert closed["value"] is True
+    assert gdelt_events.fetch_latest_events() == [{"parsed": b"fake zip"}]
+    assert session.closed
 
 
 def test_parse_export_metadata_extracts_filename_and_timestamp():
