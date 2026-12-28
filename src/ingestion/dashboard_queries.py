@@ -90,7 +90,8 @@ def fetch_coverage(connection, filters: EventFilters, bucket: str):
         """
         SELECT date_trunc(%s, slot AT TIME ZONE 'UTC') AS bucket_start,
                count(*) AS expected_exports,
-               count(*) FILTER (WHERE c.status = 'completed') AS completed_exports
+               count(*) FILTER (WHERE c.status = 'completed') AS completed_exports,
+               count(*) FILTER (WHERE c.status = 'expired') AS expired_exports
         FROM generate_series(
             date_bin(INTERVAL '15 minutes', %s::timestamptz, TIMESTAMPTZ '2000-01-01 00:00:00+00'),
             %s::timestamptz, INTERVAL '15 minutes'

@@ -336,7 +336,7 @@ def test_dashboard_coverage_distinguishes_completed_failed_and_expired(dashboard
     })
     assert response.status_code == 200, response.text
     assert response.json()["coverage"] == [{
-        "bucket_start": start.isoformat(), "expected_exports": 4, "completed_exports": 1,
+        "bucket_start": start.isoformat(), "expected_exports": 4, "completed_exports": 1, "expired_exports": 1,
     }]
 
 
