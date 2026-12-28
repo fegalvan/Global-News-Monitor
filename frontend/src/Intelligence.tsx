@@ -93,7 +93,7 @@ function CountryShares({ data, filters }: { data: History; filters: Filters }) {
         </div> : <span>{useWeek ? '7 days' : '24 hours'}</span>}
       </div>
       <p>{filters.country ? 'Country share' : 'Largest shifts'} in {filters.category ? categoryLabel(filters.category) : 'all categories'}.
-        {' '}Worldwide totals went from {count(previous_total)} to {count(current_total)} records, including unknown locations.</p>
+        {' '}Worldwide totals went from {count(previous_total)} to {count(current_total)} records, including unknown locations (not listed as a row).</p>
       {rows.length > 0 && <>
         <table>
           <thead><tr><th scope="col">Country</th><th scope="col">Previous</th><th scope="col">Current</th>
@@ -204,7 +204,7 @@ export function CountryOverview({ filters, analytics, name, refresh, unavailable
             <span><strong>{count(analytics.summary.total_events)}</strong> retained records</span>
           </div>
           <p className="profile-coverage">{count(analytics.summary.geolocated_events)} records with coordinates
-            {' · '}{coverage?.completed ?? 0}/{coverage?.expected ?? 0} expected updates with complete detail.
+            {' · '}{coverage?.completed ?? 0}/{coverage?.expected ?? 0} expected updates with complete detail (typically kept 17 days).
             {' '}A map point can represent a country, region, or locality.</p>
         </div>}
         <div>

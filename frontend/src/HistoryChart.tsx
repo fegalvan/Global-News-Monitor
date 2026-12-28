@@ -10,7 +10,7 @@ export default function HistoryChart({ daily, filters, boundary }: {
   return (
     <figure className="history-chart">
       <figcaption>{hasDays
-        ? 'Daily reporting · Bars show complete UTC days. The line shows the seven-day average. Gaps mark missing updates or older category rules.'
+        ? 'Daily reporting · Bars show complete UTC days (a flat baseline tick marks a complete zero). The line shows the seven-day average. Gaps mark missing updates or older category rules.'
         : 'No complete, comparable UTC days to plot. Check daily updates below.'}</figcaption>
       {hasDays && <div>
         <ResponsiveContainer width="100%" height={175}>
@@ -20,7 +20,7 @@ export default function HistoryChart({ daily, filters, boundary }: {
             <YAxis width={53} tick={{ fill: '#aabdd0', fontSize: 10 }} allowDecimals={false} tickFormatter={count} />
             <Tooltip contentStyle={{ backgroundColor: '#172433', borderColor: '#40556b' }}
               labelStyle={{ color: '#e3edf6' }} formatter={(value) => count(Number(value))} />
-            <Bar dataKey="count" name="Event records" fill="#5fa9a9" isAnimationActive={false} />
+            <Bar dataKey="count" name="Event records" fill="#5fa9a9" minPointSize={(value) => (value === 0 ? 2 : 0)} isAnimationActive={false} />
             <Line dataKey="rolling_average" name="Seven-day average" stroke="#e8bc83"
               strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
           </ComposedChart>
