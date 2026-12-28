@@ -1,4 +1,4 @@
-import type { Bucket, Coverage, Freshness, Sample, Window } from './api'
+import type { Bucket, Coverage, Filters, Freshness, History, Sample, Window } from './api'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -25,6 +25,31 @@ export const precisionLabels = {
 }
 export const count = (value: number) => numberFormat.format(value)
 export const utc = (iso: string | null) => iso ? `${dateTime.format(new Date(iso))} UTC` : '—'
+
+export function coverageTotals(coverage: Coverage[]) {
+  return coverage.reduce((sum, row) => ({
+    expected: sum.expected + row.expected_exports,
+    completed: sum.completed + row.completed_exports,
+    expired: sum.expired + (row.expired_exports ?? 0),
+  }), { expected: 0, completed: 0, expired: 0 })
+}
+
+export function periodLink(period: Window, filters: Filters, section: 'coverage' | 'indicators' = 'coverage') {
+  const params = new URLSearchParams({
+    start: new Date(period.start).toISOString(), end: new Date(period.end).toISOString(),
+  })
+  if (filters.country) params.set('country', filters.country)
+  if (filters.category) params.set('category', filters.category)
+  return `?${params}#${section}`
+}
+
+export function latestComparableDay(days: History['daily']) {
+  for (let i = days.length - 1; i > 0; i--) {
+    if (days[i].count !== null && days[i - 1].count !== null
+      && Date.parse(days[i - 1].end) === Date.parse(days[i].start)) return days[i]
+  }
+  return null
+}
 
 const freshnessLabels = {
   healthy: 'Updates arriving',

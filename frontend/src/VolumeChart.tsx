@@ -11,8 +11,6 @@ export default function VolumeChart({ analytics, window, bucket, loading }: {
 }) {
   const coverage = analytics?.coverage ?? []
   const rows = activitySeries(analytics?.series ?? [], window, bucket, coverage)
-  const completed = coverage.reduce((total, row) => total + row.completed_exports, 0)
-  const expected = coverage.reduce((total, row) => total + row.expected_exports, 0)
   return (
     <section className="panel volume-panel">
       <PanelHeading title="Reporting over time" subtitle={`Event records per complete ${bucket} · UTC`} />
@@ -36,8 +34,9 @@ export default function VolumeChart({ analytics, window, bucket, loading }: {
           </ResponsiveContainer>
         </div>
       ) : <p className="panel-empty">{loading ? 'Loading reporting activity…' : analytics ? `No complete ${bucket === 'hour' ? 'hours' : 'days'} in this selection.` : 'Reporting activity unavailable.'}</p>}
-      {expected > 0 && <p className="coverage-note">{count(completed)} of {count(expected)} expected source updates processed
-        {rows.some((row) => row.count === null) && ` · Gaps show missing updates or partial ${bucket === 'hour' ? 'hours' : 'days'}`}</p>}
+      {analytics && rows.some((row) => row.count === null) && <p className="coverage-note">
+        Gaps mark missing updates or partial {bucket === 'hour' ? 'hours' : 'days'} at the edges of the window.
+      </p>}
     </section>
   )
 }

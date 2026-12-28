@@ -2,7 +2,7 @@ export type Window = { start: string; end: string }
 export type Filters = Window & { country?: string; category?: string }
 export type Bucket = 'hour' | 'day'
 export type Sample = { bucket_start: string; count: number }
-export type Coverage = { bucket_start: string; expected_exports: number; completed_exports: number }
+export type Coverage = { bucket_start: string; expected_exports: number; completed_exports: number; expired_exports?: number }
 export type Country = { country_code: string | null; country_name: string; count: number }
 export type Cell = { latitude: number; longitude: number; count: number }
 export type MapData = {
@@ -59,12 +59,19 @@ export type SourceCoverage = {
     title?: string | null; language?: string | null; title_source?: 'gdelt_gkg' | null
   }[]
 }
-export type Period = Window & { completed: number; expected: number; observed: number }
+export type Period = Window & { completed: number; expected: number; observed: number; retained: number }
 export type Comparison = {
   current: Period; previous: Period
   absolute_change: number | null; percent_change: number | null
   category_rules_changed?: boolean
   category_changes?: { category: string; current: number; previous: number; change: number }[]
+  country_shares?: {
+    previous_total: number; current_total: number
+    rows: {
+      country_code: string; country_name: string; previous: number; current: number
+      previous_retained: number; current_retained: number; change_points: number
+    }[]
+  }
 }
 export type History = {
   comparison_24h: Comparison

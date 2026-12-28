@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import type { FormEvent } from 'react'
 import { Activity, ChartNoAxesColumn, CircleAlert, Globe2, List, MapPin, Newspaper, Radio, RefreshCw } from 'lucide-react'
 import type { Bucket, Window } from './api'
-import { categoryLabel, categories, count, customWindow, freshnessStatus, liveWindow, readSelection, utc } from './format'
+import { categoryLabel, categories, count, coverageTotals, customWindow, freshnessStatus, liveWindow, readSelection, utc } from './format'
 import { CategoryChart, CountryChart, EventFeed, PanelHeading } from './Panels'
 import { CountryOverview, HistoricalAnalysis } from './Intelligence'
 import { Coverage } from './Coverage'
@@ -59,12 +59,40 @@ export default function App() {
 
   useEffect(() => {
     const updateNavigation = () => setNavigation(location.hash.slice(1) || 'overview')
+    const restoreSelection = () => {
+      const saved = readSelection(new URLSearchParams(location.search))
+      setCountry(saved.country)
+      setCategory(saved.category)
+      setMode(saved.mode)
+      setCustom(saved.custom)
+      setCustomOpen(false)
+      setRangeError(false)
+    }
     globalThis.addEventListener('hashchange', updateNavigation)
-    return () => globalThis.removeEventListener('hashchange', updateNavigation)
+    globalThis.addEventListener('popstate', restoreSelection)
+    return () => {
+      globalThis.removeEventListener('hashchange', updateNavigation)
+      globalThis.removeEventListener('popstate', restoreSelection)
+    }
   }, [])
 
   useEffect(() => {
-    if (location.hash) document.getElementById(navigation)?.scrollIntoView()
+    const section = location.hash && document.getElementById(navigation)
+    const main = document.getElementById('main')
+    if (!section || !main) return
+    // Earlier panels grow as their data arrives. Keep a deep link aligned until
+    // the reader starts interacting, including on a slow first page load.
+    const observer = new ResizeObserver(() => section.scrollIntoView())
+    const listeners = new AbortController()
+    const stop = () => {
+      observer.disconnect()
+      listeners.abort()
+    }
+    observer.observe(main)
+    for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+      globalThis.addEventListener(event, stop, { signal: listeners.signal, passive: true })
+    }
+    return stop
   }, [navigation])
 
   useEffect(() => {
@@ -100,33 +128,26 @@ export default function App() {
     }
   }
 
-  function exploreCoverage({ start, end }: Window, nextCategory?: string) {
-    setCustom({ start: new Date(start).toISOString(), end: new Date(end).toISOString() })
-    setMode('custom')
-    setCustomOpen(false)
-    setRangeError(false)
-    if (nextCategory) setCategory(nextCategory)
-    location.hash = 'coverage'
-    document.getElementById('coverage')?.focus()
-  }
-
   function refreshNow() {
     setRefresh((current) => current + 1)
   }
 
   const status = freshnessStatus(freshness.data?.status, freshness.error)
   const topCategory = analytics?.category_counts[0]
+  const updates = analytics && coverageTotals(analytics.coverage)
+  const incomplete = updates && (!updates.expected || updates.completed < updates.expected)
+  const missing = incomplete && !analytics?.summary.total_events
   const metrics = [
     { label: 'Coded event records', value: analytics && count(analytics.summary.total_events), icon: Activity,
-      detail: 'From GDELT’s news coverage' },
+      detail: incomplete ? 'Partial coverage' : 'From GDELT’s news coverage' },
     { label: 'Countries with reports', value: analytics && count(analytics.summary.countries_with_events), icon: Globe2,
       detail: 'Distinct event locations by country' },
-    { label: 'Events on the map', value: analytics && count(analytics.summary.geolocated_events), icon: MapPin,
+    { label: 'Records on the map', value: analytics && count(analytics.summary.geolocated_events), icon: MapPin,
       detail: analytics?.summary.total_events
-        ? `${(100 * analytics.summary.geolocated_events / analytics.summary.total_events).toFixed(1)}% of selected events`
+        ? `${(100 * analytics.summary.geolocated_events / analytics.summary.total_events).toFixed(1)}% of selected records`
         : 'Events with valid coordinates' },
     { label: 'Most reported category', value: topCategory && categoryLabel(topCategory.primary_category), icon: ChartNoAxesColumn,
-      detail: topCategory ? `${count(topCategory.count)} events` : 'By event count' },
+      detail: topCategory ? `${count(topCategory.count)} records` : 'By record count' },
   ]
 
   return (
@@ -154,8 +175,8 @@ export default function App() {
         <header className="overview-header" id="overview">
           <div className="intro">
             <h1>Global reporting activity</h1>
-            <p>Choose a country on the map, compare reporting in Trends, or open the original links in News coverage.</p>
-            <p className="intro-note">The map counts records GDELT extracted from news coverage. One article can produce several records.</p>
+            <p>Choose a country on the map to compare <a href="#indicators">reporting trends</a> and read the <a href="#coverage">original coverage</a>.</p>
+            <p className="intro-note">GDELT automatically codes news articles. One article can produce several records or mention a place in passing.</p>
           </div>
           <div className="feed-status">
             <div className="feed-status-heading">
@@ -163,11 +184,10 @@ export default function App() {
               <button type="button" className="icon-button" title="Refresh dashboard" aria-label="Refresh dashboard"
                 disabled={board.loading} onClick={refreshNow}><RefreshCw size={16} /></button>
             </div>
-            <dl>
-              <div><dt>Latest source batch</dt><dd>{utc(freshness.data?.latest_export_time_utc ?? null)}</dd></div>
-              <div><dt>Added to dashboard</dt><dd>{utc(freshness.data?.latest_export_completed_at_utc ?? null)}</dd></div>
-            </dl>
-            <small className="feed-clock-note">GDELT labels batches by scheduled slot. A file can arrive before its slot time.</small>
+            <details>
+              <summary>Latest batch · {utc(freshness.data?.latest_export_time_utc ?? null)}</summary>
+              <p>Added to dashboard {utc(freshness.data?.latest_export_completed_at_utc ?? null)}. GDELT labels each batch by its scheduled time. Files can arrive early.</p>
+            </details>
           </div>
         </header>
 
@@ -187,7 +207,7 @@ export default function App() {
             <label>Time window<select aria-label="Time window" value={customOpen ? 'custom' : mode} onChange={(event) => changeMode(event.target.value)}>
               <option value="1">Last 24 hours</option>
               <option value="7">Last 7 days</option>
-              <option value="custom">Custom range (UTC)</option>
+              <option value="custom">Custom UTC</option>
             </select></label>
             <button className="text-button reset-filters" type="button"
               disabled={!country && !category && mode === '1' && !customOpen}
@@ -202,7 +222,9 @@ export default function App() {
             <form className="custom-range" onSubmit={applyCustom}>
               <label>Start (UTC)<input type="datetime-local" name="start" defaultValue={window.start.slice(0, 16)} required /></label>
               <label>End (UTC)<input type="datetime-local" name="end" defaultValue={window.end.slice(0, 16)} required /></label>
-              <button type="submit" className="outline-button">Apply range</button>
+              <div><button type="submit" className="outline-button">Apply range</button>
+                <button type="button" className="text-button" onClick={() => { setCustomOpen(false); setRangeError(false) }}>Cancel</button>
+              </div>
               {rangeError && <span className="range-error" role="alert">Choose an end after the start and a range of at most 30 days.</span>}
             </form>
           )}
@@ -210,10 +232,18 @@ export default function App() {
 
         <div className="window-line">
           <span>Showing {utc(displayedWindow.start)} to {utc(displayedWindow.end)}</span>
+          {updates && !incomplete && <span>{count(updates.completed)} of {count(updates.expected)} source updates available</span>}
           <span role="status">
             {board.loading ? 'Loading dashboard…' : board.data ? `Dashboard refreshed ${utc(board.data.refreshedAt)}` : ''}
           </span>
         </div>
+        {incomplete && updates && <p className="window-warning" role="status">
+          <strong>{updates.expected ? `${count(updates.completed)} of ${count(updates.expected)} updates have complete detail.` : 'No scheduled updates in this range.'}</strong>{' '}
+          {updates.expired > 0 && `${count(updates.expired)} expired. `}
+          {missing ? 'No retained records here. Older counts may still be available.'
+            : 'Totals and the map use remaining records. The chart skips incomplete intervals.'}
+          {' '}<a href="#indicators">Check reporting history</a>
+        </p>}
         {board.error && (
           <div className="api-error" role="alert">
             <CircleAlert size={18} />
@@ -227,7 +257,7 @@ export default function App() {
           {metrics.map(({ label, value, detail, icon: Icon }) => (
             <div className="metric" key={label}>
               <div className="metric-top"><span>{label}</span><Icon size={17} /></div>
-              <strong>{value ?? '—'}</strong>
+              <strong>{missing ? '—' : value ?? '—'}</strong>
               <small>{detail}</small>
             </div>
           ))}
@@ -256,7 +286,7 @@ export default function App() {
         <div className="analysis-grid">
           <CategoryChart analytics={analytics} category={category} onCategory={toggleCategory} loading={board.loading} />
           <HistoricalAnalysis filters={board.data?.filters ?? null} refresh={refresh}
-            unavailable={board.error && !board.data} exploreCoverage={exploreCoverage} />
+            unavailable={board.error && !board.data} placeName={countryName || 'Worldwide'} />
         </div>
         <Coverage filters={board.data?.filters ?? null} placeName={countryName || 'Worldwide'} scope={scope} refresh={refresh}
           requested={navigation === 'coverage'} unavailable={board.error && !board.data} />

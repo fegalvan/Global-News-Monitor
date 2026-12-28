@@ -1,8 +1,39 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { queryParams } from '../src/api.ts'
-import { activitySeries, customWindow, freshnessStatus, liveWindow, readSelection, sourceLink } from '../src/format.ts'
+import { activitySeries, coverageTotals, customWindow, freshnessStatus, latestComparableDay, liveWindow, periodLink, readSelection, sourceLink } from '../src/format.ts'
 import { cellOrigin, mapPolygon } from '../src/mapGeometry.ts'
+
+test('period links replace rolling dates, discard unrelated searches and preserve country and category', () => {
+  const period = { start: '2026-12-03T20:00:00+00:00', end: '2026-12-04T20:00:00+00:00' }
+  const filters = { country: 'VM', category: 'politics', headline: 'test', days: 7 }
+  const url = new URL(periodLink(period, filters), 'https://example.org/?headline=test#indicators')
+  assert.equal(url.hash, '#coverage')
+  assert.equal(url.searchParams.has('headline'), false)
+  assert.equal(url.searchParams.has('days'), false)
+  assert.deepEqual(readSelection(url.searchParams), {
+    country: 'VM', category: 'politics', mode: 'custom',
+    custom: { start: '2026-12-03T20:00:00.000Z', end: '2026-12-04T20:00:00.000Z' },
+  })
+  assert.ok(periodLink(period, filters, 'indicators').endsWith('#indicators'))
+})
+
+test('the latest comparable pair accepts a complete zero and never bridges a gap', () => {
+  const days = [1, 0, null, 5, 7].map((count, i) => ({
+    start: new Date(i * 86400000).toISOString(), end: new Date((i + 1) * 86400000).toISOString(), count,
+  }))
+  assert.equal(latestComparableDay(days), days[4])
+  assert.equal(latestComparableDay(days.slice(0, 4)), days[1])
+  assert.equal(latestComparableDay([days[1], days[3]]), null)
+  assert.equal(latestComparableDay(days.slice(1, 4)), null)
+})
+
+test('window availability counts actual slots including partial edge buckets', () => {
+  assert.deepEqual(coverageTotals([]), { completed: 0, expected: 0, expired: 0 })
+  assert.deepEqual(coverageTotals([
+    { completed_exports: 1, expected_exports: 1 }, { completed_exports: 1, expected_exports: 4, expired_exports: 2 },
+  ]), { completed: 2, expected: 5, expired: 2 })
+})
 
 test('shared query retains exclusive end, filters, and both cursor fields', () => {
   const window = { start: '2026-11-23T22:00:00.000Z', end: '2026-11-24T00:00:00.000Z' }
