@@ -202,6 +202,16 @@ The test suite covers:
 - readiness checks
 - catch-up ordering, cooldown, partial-export retry, retention, and coverage
 
+The Events scheduler defaults to a 24-hour lookback, while the optional headline
+worker defaults to 6 hours (`GNM_ARTICLE_LOOKBACK_HOURS`). After a local pause
+between 6 and 24 hours, Events can catch up slots that the headline worker
+skips as outside its window. On a confirmed local database, run a bounded
+manual pass to fill those gaps:
+
+```bash
+python -m src.pipeline.article_enrichment --end 2026-12-25T00:00:00+00:00 --lookback-hours 24 --max-slots 12
+```
+
 For deployment and historical test results, see the [deployment guide](DEPLOYMENT.md) and [v1.1 validation](V1.1_VALIDATION.md).
 
 ## Local Docker rehearsal

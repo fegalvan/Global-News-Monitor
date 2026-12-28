@@ -270,7 +270,9 @@ over the Compose network. The browser uses one origin for both. The
 only public web ports are Caddy's 80 and 443. SSH accepts keys from an
 operator IP, and FastAPI has no host port.
 
-![Live v1.2 architecture: Caddy, FastAPI and scheduler on the VM, PostgreSQL outside it](architecture-v12.svg)
+![Earlier v1.2 architecture: Caddy, FastAPI and scheduler on the VM, PostgreSQL outside it](architecture-v12.svg)
+
+*The [v1.3 deployment](#page-titles-and-worldwide-map-queries-in-v13) below adds the optional headline worker on the same VM.*
 
 *The arrows show requests and data movement, not a sequence of containers starting.*
 
@@ -456,7 +458,7 @@ $$
 - \frac{\text{previous country count}}{\text{previous worldwide count}}\right)
 $$
 
-Choosing a category narrows both counts in each fraction. Choosing a country narrows the display while keeping the worldwide denominator, including records without a mapped country. The query groups the hourly counts by country code in the same database snapshot as the comparison. It skips incomplete windows and respects the category revision boundary. Each worldwide total needs at least 20 records, and a country needs 20 in at least one period. This lets a country go from zero to 20 without dividing by zero. The cutoff limits very small groups. It doesn't establish statistical significance.
+Choosing a category narrows both counts in each fraction. Choosing a country narrows the display while keeping the worldwide denominator, including records without a mapped country. The query groups the hourly counts by country code in the same database snapshot as the comparison. It skips incomplete windows and respects the category revision boundary. Each worldwide total needs at least 20 records, and a country needs 20 in at least one period. This lets a country go from zero to 20 without dividing by zero. The cutoff limits very small groups. It does not establish statistical significance.
 
 The worldwide view shows up to five countries in order of absolute change in share. A selected country can appear even if it falls outside that list. More reporting on one place can push other shares down. A change in GDELT's mix of sources or repeated records from one article can also move the result.
 
@@ -464,7 +466,7 @@ The worldwide view shows up to five countries in order of absolute change in sha
 
 The hourly table keeps two counts. A record adds one to both `historical_count` and `live_count`. When the collector removes it during retention cleanup, the historical count stays and the live count drops. Trends uses the first for comparisons and the second to decide where to offer links. An export can expire before the last batch of its records is removed. This explains how an old window can still have links while the overview chart has gaps.
 
-The daily table lets you check the 96 expected quarter-hour exports for each UTC day. A complete day with no matches has a count of zero. On a day with gaps, you can still inspect retained records without treating them as a daily total. Opening a count fixes the time window and keeps the place and category. Links from Trends leave out any earlier headline search so it can't quietly hide the evidence.
+The daily table lets you check the 96 expected quarter-hour exports for each UTC day. A complete day with no matches has a count of zero. On a day with gaps, you can still inspect retained records without treating them as a daily total. Opening a count fixes the time window and keeps the place and category. Links from Trends leave out any earlier headline search so it cannot quietly hide the evidence. Individual category-shift links appear only when every record in the larger period is still retained, while period-level links remain available with a retained count when part of the detail has expired.
 
 ## Finding the news coverage behind a change
 

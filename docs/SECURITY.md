@@ -4,7 +4,7 @@ Making GNM publicly accessible meant I had to think about more than getting the 
 
 ## What is already in place
 
-Caddy is the public entrance with HTTPS and response security headers. FastAPI is reached through the internal Docker network, not through a public host port. SSH is restricted, and the managed database firewall allows the VM's exact public IP. The API has a read-only database role. Events ingestion and the optional v1.3 headline worker use separate restricted write roles. Database TLS verifies the hostname. Queries use bound parameters, request limits and statement timeouts; the collectors limit archive sizes and retries. The v1.3 candidate renders untrusted titles as plain text and validates source URLs. These are layers of protection, not a guarantee against every attack.
+Caddy is the public entrance with HTTPS and response security headers. FastAPI is reached through the internal Docker network, not through a public host port. SSH is restricted, and the managed database firewall allows the VM's exact public IP. The API has a read-only database role. Events ingestion and the optional v1.3 headline worker use separate restricted write roles. Database TLS verifies the hostname. Queries use bound parameters, request limits and statement timeouts; the collectors limit archive sizes and retries. The v1.3 release renders untrusted titles as plain text and validates source URLs. These are layers of protection, not a guarantee against every attack.
 
 ## December 3 Linux candidate findings
 
@@ -22,7 +22,7 @@ The [security follow-up](V1.3_SECURITY_VALIDATION.md) records the refreshed imag
 
 I learned that a vulnerability scanner can report a problem in a library even when the application never uses the affected part of that library. That makes it important to trace how the code could be reached. The Caddy finding concerns untrusted RSA JWK parsing. The configured site has no JWK intake. The Azure Compose candidate gives the Python processes zero Linux capabilities and makes the API's root filesystem read-only. Caddy keeps its existing container user so it can read the private keys in the existing volume. It now keeps one capability for binding the web ports, with a read-only root filesystem and writable `/data` and `/config` volumes. The workers keep writable disk space for bounded temporary archive spooling.
 
-## Before the approved v1.3 rollout
+## Release checklist (established for v1.3)
 
 1. Refresh scanner databases, scan exact deployable image digests, and check package versions, upstream fixes and changes since the rehearsal. Trivy provides the package findings; Docker Scout can help identify alternate base versions.
 2. Prefer supported patched dependencies and base images. Investigate slimmer or alternative bases and unnecessary packages, but verify Python/psycopg, TLS, migration, Caddy, performance, and recovery before replacing an image. Rebuild and rescan the actual replacement.
@@ -40,4 +40,4 @@ If a separate owner-controlled domain is approved later, evaluate Free WAF and r
 
 References: [Cloudflare WAF](https://developers.cloudflare.com/waf/) · [Primary setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) · [Partial setup](https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/) · [Origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/) · [Docker Scout](https://docs.docker.com/guides/docker-scout/).
 
-For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production remains on v1.2 until the owner authorizes and verifies the staged release.
+For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs v1.3.0 ([production validation](V1.3_PRODUCTION_VALIDATION.md)); v1.4 remains a candidate branch until refreshed scans, rehearsal checks, and owner authorization are complete.

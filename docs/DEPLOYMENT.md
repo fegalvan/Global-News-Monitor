@@ -193,7 +193,9 @@ and storage auto-grow, high availability, and geo-redundant backups disabled.
 
 The VM is IaaS: Azure manages the underlying infrastructure while the project owner manages Ubuntu, Docker and application updates. Flexible Server is PaaS: Azure maintains the PostgreSQL platform and backups; the project owner still manages data, roles, configuration and schema changes. PostGIS is an extension inside that database. The two services have separate resource allocations (VM: 2 vCPU/1 GiB; database: 1 vCPU/2 GiB), keeping database work off the application VM.
 
-![Live v1.2 production topology](architecture-v12.svg)
+![Earlier v1.2 production topology before the v1.3 headline worker](architecture-v12.svg)
+
+*See the [v1.3 production topology](#v13-enrichment-and-recovery) below for the current live layout with the optional headline worker enabled.*
 
 The deployment is in `rg-global-news-monitor-prod`. [Public dashboard](https://global-news-monitor.northcentralus.cloudapp.azure.com/)
 
@@ -363,14 +365,7 @@ temporary work files. Record Azure Storage Used and WAL usage before the
 migration. Leave several GiB of headroom above the expected table size.
 Production rehearsal and image approval come before rollout.
 
-The current v1.1 cutover used the existing Compose project named `app`.
-Its scanned source bundle is in the VM's
-`/home/gnmops/gnm-deploy/candidates/410b11b/src`. The previous Compose
-configuration and protected runtime environment remain in the original
-`app` directory. Use the candidate Compose files and original runtime
-environment for live v1.1 operations. See the
-[validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery
-rehearsal, and measured release results.
+*Historical v1.1 record.* Production now runs v1.3.0 (see [v1.3 enrichment and recovery](#v13-enrichment-and-recovery) below). The v1.1 cutover used the existing Compose project named `app`, with its scanned source bundle saved at `/home/gnmops/gnm-deploy/candidates/410b11b/src`. The v1.1 instructions below are preserved as historical rollback reference; see the [validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery rehearsal, and measured release results.
 
 ### Prepare and apply
 

@@ -26,9 +26,9 @@ I also decided to use a separate managed PostgreSQL server instead of running th
 
 Caddy serves the website over HTTPS and forwards requests to FastAPI. The API itself does not need a public port. I learned that I could give it a database account that could only read, while giving the collector a different account with the permissions it needed to save new records. The Azure for Students allowances made the setup affordable. The v1.1 follow-up estimated about $3.65 a month, mostly for the public IP, with a $5 budget and the subscription spending limit enabled. [Deployment and cost breakdown](DEPLOYMENT.md#azure-production-deployment) · [Measured follow-up](V1.1_VALIDATION.md#three-hour-production-follow-up)
 
-![How the live Azure application and separate database fit together](architecture-v12.svg)
+![How the v1.2 Azure application and separate database fit together](architecture-v12.svg)
 
-*This is the architecture that is currently live in v1.2. React runs in the visitor's browser, not as another server process.*
+*This was the v1.2 architecture before v1.3 added the separate headline worker. React runs in the visitor's browser, not as another server process.*
 
 ## What changed once I could see the data
 
@@ -100,4 +100,4 @@ Another example came from two complete days in the local archive. The UK had 130
 
 The next question for the reporting indicator is still how it behaves over genuinely comparable weeks. The dashboard waits for enough history before showing an anomaly score.
 
-I used ChatGPT to plan the work, research unfamiliar tools and concepts, talk through technical questions, and review decisions. Codex helped implement changes and run tests and assisted with deployment. Git and GitHub preserve the development history and give releases and their validation reports a specific version to point back to. [Development history](https://github.com/fegalvan/Global-News-Monitor/commits/v1.3-improvements/) · [v1.2 release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.2.0) · [v1.1 release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.1.0)
+I used ChatGPT to plan the work, research unfamiliar tools and concepts, talk through technical questions, and review decisions. Codex helped implement changes and run tests and assisted with deployment. Git and GitHub preserve the development history and give releases and their validation reports a specific version to point back to. [v1.4 branch](https://github.com/fegalvan/Global-News-Monitor/commits/v1.4-improvements/) · [v1.3 history](https://github.com/fegalvan/Global-News-Monitor/commits/v1.3-improvements/) · [v1.2 release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.2.0) · [v1.1 release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.1.0)
