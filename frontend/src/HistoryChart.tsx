@@ -28,7 +28,7 @@ export default function HistoryChart({ daily, filters, boundary }: {
       </div>}
       <details>
         <summary>Daily counts and source updates</summary>
-        <p>Open a date to compare it with the previous day. The last column opens retained coverage, even on days with gaps.</p>
+        <p>Open a linked date to compare it with the previous day. The last column opens retained coverage, even on days with gaps.</p>
         <table>
           <thead><tr><th scope="col">UTC day</th><th scope="col">Updates</th><th scope="col">Records</th><th scope="col">Retained</th></tr></thead>
           <tbody>{[...daily].reverse().map((day) => {

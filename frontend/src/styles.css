@@ -316,7 +316,7 @@ tbody tr:hover { background: #182535; }
 .share-heading button[aria-pressed=true] { background: #213b42; color: var(--accent); }
 .country-shares p, .history-chart details p { margin: .4rem 0; }
 .history-content table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.history-content th, .history-content td { border-bottom: 1px solid var(--border); padding: .42rem .25rem; text-align: right; }
+.history-content th, .history-content td { border-bottom: 1px solid var(--border); padding: .42rem .25rem; text-align: right; font-size: inherit; }
 .history-content th { font-weight: 500; }
 .history-content th:first-child { text-align: left; padding-left: 0; }
 .history-content tbody th, .history-content td strong { color: #e9eff6; }
@@ -360,7 +360,6 @@ tbody tr:hover { background: #182535; }
 .coverage-article-heading { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: .35rem; font-size: .88rem; }
 .coverage-articles a { font-weight: 650; font-size: .88rem; }
 .coverage-articles a svg { margin-left: .25rem; vertical-align: middle; }
-.coverage-classification { font-size: .85rem; }
 .coverage-record-details small { display: block; margin-top: .25rem; }
 .coverage-articles small { color: var(--muted); font-size: .75rem; }
 .event-reference a { overflow-wrap: anywhere; }
@@ -380,6 +379,7 @@ tbody tr:hover { background: #182535; }
 }
 .coverage-search {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .4rem;
   max-width: 34rem;
 }

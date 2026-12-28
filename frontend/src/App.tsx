@@ -60,6 +60,7 @@ export default function App() {
   useEffect(() => {
     const updateNavigation = () => setNavigation(location.hash.slice(1) || 'overview')
     const restoreSelection = () => {
+      updateNavigation()
       const saved = readSelection(new URLSearchParams(location.search))
       setCountry(saved.country)
       setCategory(saved.category)
@@ -82,13 +83,16 @@ export default function App() {
     if (!section || !main) return
     // Earlier panels grow as their data arrives. Keep a deep link aligned until
     // the reader starts interacting, including on a slow first page load.
-    const observer = new ResizeObserver(() => section.scrollIntoView())
+    const align = () => section.scrollIntoView()
+    const observer = new ResizeObserver(align)
     const listeners = new AbortController()
     const stop = () => {
       observer.disconnect()
       listeners.abort()
     }
+    align()
     observer.observe(main)
+    globalThis.addEventListener('pageshow', align, { signal: listeners.signal })
     for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
       globalThis.addEventListener(event, stop, { signal: listeners.signal, passive: true })
     }
@@ -289,7 +293,7 @@ export default function App() {
             unavailable={board.error && !board.data} placeName={countryName || 'Worldwide'} />
         </div>
         <Coverage filters={board.data?.filters ?? null} placeName={countryName || 'Worldwide'} scope={scope} refresh={refresh}
-          requested={navigation === 'coverage'} unavailable={board.error && !board.data} />
+          requested={navigation === 'coverage'} unavailable={board.error && !board.data} totalRecords={analytics?.summary.total_events} />
         <EventFeed page={board.data?.events} loading={board.loading} loadingPage={board.loadingPage}
           pageError={board.pageError} loadMore={board.loadMore} />
         <footer className="workspace-footer">

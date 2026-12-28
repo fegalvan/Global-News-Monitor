@@ -144,7 +144,7 @@ export function HistoricalAnalysis({ filters, refresh, unavailable, placeName }:
       <PanelHeading title="Reporting trends" subtitle={`${placeName} · ${filters?.category ? categoryLabel(filters.category) : 'All categories'}`} />
       {data && filters ? (
         <div className="history-content">
-          <p className="history-time">Both comparisons use the selected end time rounded down to {utc(data.comparison_24h.current.end)}.</p>
+          <p className="history-time">Comparisons end at {utc(data.comparison_24h.current.end)}. Trends rounds down to the hour.</p>
           {latest && <p className="history-time"><a href={periodLink(latest, filters, 'indicators')}>
             Compare the latest complete pair of days in the chart</a> · through {utc(latest.start).slice(0, 11)}</p>}
           {filters?.category && data.category_history_from && data.daily.some((day) => Date.parse(day.start) < Date.parse(data.category_history_from!))

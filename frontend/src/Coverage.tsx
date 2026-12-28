@@ -2,18 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { queryParams, type Filters, type SourceCoverage } from './api'
 import { categoryLabel, count, precisionLabels, sourceLink, utc } from './format'
+import { sourceBreakdown } from './coverageSources'
 import { PanelHeading } from './Panels'
 import { useResource } from './useDashboard'
+import './Coverage.css'
 
 function savedSearch() {
   const text = new URLSearchParams(location.search).get('headline')?.trim() ?? ''
   return text.length <= 80 && /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= 10 ? text : ''
 }
 
-export function Coverage({ filters, placeName, scope, refresh, unavailable, requested }: {
-  filters: Filters | null; placeName: string; scope: string; refresh: number; unavailable: boolean; requested: boolean
+export function Coverage({ filters, placeName, scope, refresh, unavailable, requested, totalRecords }: {
+  filters: Filters | null; placeName: string; scope: string; refresh: number; unavailable: boolean
+  requested: boolean; totalRecords?: number
 }) {
   const section = useRef<HTMLElement>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const [visible, setVisible] = useState(false)
   const [retry, setRetry] = useState(0)
   const [order, setOrder] = useState<'varied' | 'recent'>('varied')
@@ -24,6 +28,17 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
   const domain = selection.scope === scope ? selection.domain : ''
   const pageKey = JSON.stringify([scope, domain, order, headlineSearch])
   const page = pagination.key === pageKey ? pagination.page : 1
+
+  useEffect(() => {
+    const restoreSearch = () => {
+      const search = savedSearch()
+      searchInput.current?.setCustomValidity('')
+      setHeadlineInput(search)
+      setHeadlineSearch(search)
+    }
+    globalThis.addEventListener('popstate', restoreSearch)
+    return () => globalThis.removeEventListener('popstate', restoreSearch)
+  }, [])
 
   useEffect(() => {
     const url = new URL(location.href)
@@ -55,6 +70,8 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
   const previous = query.snapshot
   const summary = data ?? (basePath && previous?.path.startsWith(`${basePath}&`)
     ? previous.data : undefined)
+  const breakdown = summary ? sourceBreakdown(summary) : []
+  const showTotal = summary?.truncated && totalRecords != null && totalRecords > summary.inspected_records
 
   return (
     <section ref={section} className="panel coverage-panel" id="coverage" tabIndex={-1}>
@@ -64,22 +81,46 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
       </PanelHeading>
       {summary ? (
         <div className="coverage-content">
-          <p className="coverage-note">Open the articles behind this selection. A link can cover several coded records or mention a place in passing.</p>
+          {filters && <p className="coverage-note">{utc(filters.start)} to {utc(filters.end)}</p>}
           <p className="coverage-counts">
             <span><strong>{count(summary.unique_urls)}</strong> distinct article links</span>
             <span><strong>{count(summary.linked_records)}</strong> of {count(summary.inspected_records)} inspected records with links</span>
           </p>
+          <p className="coverage-note">
+            {summary.truncated && <>Newest {count(summary.inspected_records)} {showTotal ? `of ${count(totalRecords)} retained` : 'matching'} records,
+              back to {utc(summary.earliest_inspected)}. Narrow the dates to see older links. </>}
+            Counts are before source and headline filters. One link can appear in several records.
+          </p>
+          {breakdown.length > 0 && <details className="coverage-source-breakdown">
+            <summary>Compare sources by links and records</summary>
+            <p className="coverage-note">Each share uses its column total. Select a source to filter the links below.</p>
+            <table className="coverage-source-table">
+              <thead><tr><th scope="col">Source</th><th scope="col">Distinct links</th><th scope="col">Linked records</th></tr></thead>
+              <tbody>{breakdown.map((row) => {
+                const host = row.domain
+                return <tr key={host ?? 'other'}>
+                  <th scope="row">{host ? <button type="button" className="text-button" aria-pressed={domain === host}
+                    onClick={() => setSelection({ scope, domain: domain === host ? '' : host })}>{host}</button> : 'Other sources'}</th>
+                  <td>{count(row.articles)} <span>{row.urlShare}</span></td>
+                  <td>{count(row.records)} <span>{row.recordShare}</span></td>
+                </tr>
+              })}</tbody>
+            </table>
+          </details>}
           <form className="coverage-search" onSubmit={(event) => {
             event.preventDefault()
             setHeadlineSearch(headlineInput.trim())
           }}>
             <label htmlFor="coverage-headline">Search available headlines</label>
             <div>
-              <input id="coverage-headline" type="search" value={headlineInput} maxLength={80}
-                pattern="\s*(\S+\s*){0,10}" title="Enter up to ten words"
+              <input ref={searchInput} id="coverage-headline" type="search" value={headlineInput} maxLength={80}
+                title="Enter up to ten words"
                 onChange={(event) => {
+                  const text = event.target.value.trim()
+                  event.target.setCustomValidity(text && (!/[\p{L}\p{N}]/u.test(text) || text.split(/\s+/).length > 10)
+                    ? 'Enter up to ten words with at least one letter or number.' : '')
                   setHeadlineInput(event.target.value)
-                  if (!event.target.value) setHeadlineSearch('')
+                  if (!text) setHeadlineSearch('')
                 }} />
               <button type="submit" className="outline-button">Search</button>
             </div>
@@ -97,7 +138,6 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
               <option value="recent">Most recent</option>
             </select>
           </label>}
-          {summary.truncated && <p className="coverage-note">Showing coverage from the newest {count(summary.inspected_records)} matching records, back to {utc(summary.earliest_inspected)}. Narrow the filters to explore more of the window.</p>}
           {(summary.domains.length > 0 || domain) && (
             <>
               <div className="coverage-sources" role="group" aria-label="Filter recent links by source domain">
@@ -115,7 +155,7 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
                   <option value="">All sources</option>
                   {domain && !summary.domains.some((source) => source.domain === domain) && <option value={domain}>{domain}</option>}
                   {summary.domains.map((source) => <option key={source.domain} value={source.domain}>
-                    {source.domain} ({count(source.articles)} links)
+                    {source.domain} ({count(source.articles)} {source.articles === 1 ? 'link' : 'links'})
                   </option>)}
                 </select>
               </label>
@@ -151,7 +191,7 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
             : headlineSearch && !data.titled_urls && data.source_urls ? 'This selection has links, but their headlines are unavailable. Clear the search to browse them.'
             : headlineSearch ? 'No available headlines match in this sample.'
             : domain ? 'No links from this domain in the current sample.'
-            : 'No usable article links here. Event details and links are available for up to 17 days.'}</p>}
+            : 'No usable article links here. The dashboard normally keeps event details and links for 17 days.'}</p>}
           {(page > 1 || (data ?? previous?.data)?.has_more) && (
             <nav className="coverage-pagination" aria-label="News coverage pages">
               <button type="button" className="outline-button" disabled={page === 1 || !data && !query.error}

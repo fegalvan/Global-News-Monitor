@@ -1,0 +1,16 @@
+.coverage-source-breakdown { margin: .75rem 0; max-width: 42rem; }
+.coverage-source-breakdown summary { padding: .35rem 0; }
+.coverage-source-table { font-variant-numeric: tabular-nums; }
+.coverage-source-table th, .coverage-source-table td {
+  border-bottom: 1px solid var(--border); padding: .35rem .3rem;
+  font-size: .82rem; text-align: right; vertical-align: middle;
+}
+.coverage-source-table th { font-weight: 500; color: var(--muted); }
+.coverage-source-table th:first-child { text-align: left; width: 48%; }
+.coverage-source-table button { padding: .35rem 0; overflow-wrap: anywhere; text-align: left; }
+.coverage-source-table button[aria-pressed=true] { text-decoration: underline; }
+.coverage-source-table td span { color: var(--muted); display: inline-block; min-width: 4rem; }
+@media (max-width: 540px) {
+  .coverage-source-table td span { display: block; min-width: 0; }
+  .coverage-source-table th, .coverage-source-table td, .coverage-source-table button { font-size: .76rem; }
+}
