@@ -1001,6 +1001,34 @@ def test_history_country_shares_match_filtered_records_and_track_retention(dashb
     assert archived["country_shares"]["rows"][0] == {**shares["rows"][0], "previous_retained": 0}
 
 
+def test_weekly_country_shares_require_two_complete_weeks(dashboard_client, pg_connection):
+    end = datetime(2026, 3, 15, tzinfo=timezone.utc)
+    start, split = end - timedelta(days=14), end - timedelta(days=7)
+    pg_connection.execute("""
+        INSERT INTO event_history_coverage
+        SELECT stamp FROM generate_series(%s::timestamptz,
+            %s::timestamptz - interval '15 minutes', interval '15 minutes') stamp
+    """, (start, end))
+    pg_connection.execute("""
+        INSERT INTO event_hourly_counts VALUES
+            (%s, 'US', 'United States', 'politics', 0, 0, 80),
+            (%s, 'CA', 'Canada', 'politics', 0, 0, 20),
+            (%s, 'US', 'United States', 'politics', 25, 0, 90),
+            (%s, 'CA', 'Canada', 'politics', 30, 0, 60)
+    """, (start, start, split, split))
+    params = {"end": end.isoformat()}
+    week = dashboard_client.get("/history", params=params).json()["comparison_7d"]
+    assert week["current"]["completed"] == week["previous"]["completed"] == 672
+    assert week["current"]["retained"] == 55
+    assert [(r["country_code"], r["change_points"]) for r in week["country_shares"]["rows"]] == [
+        ("CA", 20), ("US", -20),
+    ]
+    pg_connection.execute("DELETE FROM event_history_coverage WHERE export_time_utc = %s", (start,))
+    body = dashboard_client.get("/history", params=params).json()
+    assert "country_shares" not in body["comparison_7d"]
+    assert body["comparison_24h"]["absolute_change"] == 0
+
+
 def test_legacy_momentum_uses_hourly_rates_on_both_sides(pg_connection):
     from src.main import MOMENTUM_SQL
 
