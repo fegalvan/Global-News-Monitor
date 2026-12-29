@@ -365,7 +365,7 @@ temporary work files. Record Azure Storage Used and WAL usage before the
 migration. Leave several GiB of headroom above the expected table size.
 Production rehearsal and image approval come before rollout.
 
-*Historical v1.1 record.* Production now runs v1.3.0 (see [v1.3 enrichment and recovery](#v13-enrichment-and-recovery) below). The v1.1 cutover used the existing Compose project named `app`, with its scanned source bundle saved at `/home/gnmops/gnm-deploy/candidates/410b11b/src`. The v1.1 instructions below are preserved as historical rollback reference; see the [validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery rehearsal, and measured release results.
+*Historical v1.1 record.* Production now runs [v1.4.0](V1.4_VALIDATION.md#production-rollout). The v1.1 cutover used the existing Compose project named `app`, with its scanned source bundle saved at `/home/gnmops/gnm-deploy/candidates/410b11b/src`. The v1.1 instructions below are preserved as historical rollback reference; see the [validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery rehearsal, and measured release results.
 
 ### Prepare and apply
 
@@ -591,7 +591,7 @@ The queue log shows age, size, state counts, and latest attempted and
 completed slots within its lookback. These details stay in worker logs
 and database tables.
 
-![Live v1.3 production topology](architecture-v13.svg)
+![Shared v1.3 and v1.4 production topology](architecture-v13.svg)
 
 The fourth application container is optional and does not require another VM. Reuse the validated backend image, keep title collection off at first, and enable it only after Events is healthy. The local-only PostgreSQL image must not be deployed to Azure. Review [remaining security findings and the maintenance checklist](SECURITY.md) before approving the release.
 

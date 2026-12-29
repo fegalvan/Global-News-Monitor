@@ -1,6 +1,6 @@
 # Global News Monitor technical walkthrough
 
-I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The public site runs v1.3.0. The [production validation](V1.3_PRODUCTION_VALIDATION.md) dates and scopes the live measurements.
+I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.4.0](V1.4_VALIDATION.md#production-rollout). I’ve kept the [v1.3 measurements](V1.3_PRODUCTION_VALIDATION.md) with the release where I measured them.
 
 ## From an export to a dashboard row
 
@@ -500,7 +500,7 @@ the coded event, so neither receives a special boost. A source filter uses
 recent order. Both views show the latest matching record for each link and use
 the same input counts. The API event list still exposes individual records.
 
-The local v1.4 source table compares each hostname's share of distinct URLs with its share of records that have a link. In the December 24 Brazil sample, one host supplied 16 of 59 links (27.1%) and accounted for 76 of 241 linked records (31.5%). A link that appears in five records counts once in the first column and five times in the second. The totals come from the inspected sample before searching headlines or selecting a host. Different hostnames can belong to the same publisher. [Local sample and scope](V1.4_VALIDATION.md)
+The v1.4 source table compares each hostname's share of distinct URLs with its share of records that have a link. In the December 24 Brazil sample, one host supplied 16 of 59 links (27.1%) and accounted for 76 of 241 linked records (31.5%). A link that appears in five records counts once in the first column and five times in the second. The totals come from the inspected sample before searching headlines or selecting a host. Different hostnames can belong to the same publisher. [Local sample and scope](V1.4_VALIDATION.md)
 
 When both matched periods have full source coverage and consistent category
 rules, v1.2 subtracts previous counts from current counts for each category.
@@ -566,7 +566,7 @@ flowchart LR
     A --> B[Dashboard cards]
 ```
 
-![Live v1.3 deployment with a separate headline worker](architecture-v13.svg)
+![Shared v1.3 and v1.4 deployment with a separate headline worker](architecture-v13.svg)
 
 The headline worker runs from the same backend image as the API and scheduler. It can be stopped without taking down the rest of the application. This is why I kept enrichment separate: collecting event records is essential, but titles are supplementary metadata.
 

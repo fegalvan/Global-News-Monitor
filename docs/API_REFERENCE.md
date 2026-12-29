@@ -1,6 +1,6 @@
 # Global News Monitor API
 
-**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. This contract describes the public v1.3.0 API; the release candidate reports `1.4.0` and includes the [local v1.4 additions](#local-v14-additions) below. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.4.0`. See [what changed in v1.4](#v14-additions) for the new response fields. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
 
 The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
@@ -164,7 +164,7 @@ A `domain` narrows the link list and uses recent order. Totals and domain
 counts describe the same inspected sample for either order. Historic links
 only exist where the 17-day event detail is retained.
 
-### Local v1.4 additions
+### v1.4 additions
 
 The v1.3 fields and request parameters are unchanged. Each `/analytics` coverage bucket also returns `expired_exports`, the number of expected slots whose checkpoint is now expired. These slots are excluded from `completed_exports`. Subtract both counts from `expected_exports` to find the remaining missing or unfinished slots.
 
