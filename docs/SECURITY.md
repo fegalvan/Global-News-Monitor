@@ -40,4 +40,14 @@ If a separate owner-controlled domain is approved later, evaluate Free WAF and r
 
 References: [Cloudflare WAF](https://developers.cloudflare.com/waf/) · [Primary setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) · [Partial setup](https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/) · [Origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/) · [Docker Scout](https://docs.docker.com/guides/docker-scout/).
 
-For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs v1.3.0 ([production validation](V1.3_PRODUCTION_VALIDATION.md)); v1.4 remains a candidate branch until refreshed scans, rehearsal checks, and owner authorization are complete.
+For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs v1.3.0 ([production validation](V1.3_PRODUCTION_VALIDATION.md)); v1.4.0 is awaiting approval.
+
+## v1.4.0 image review
+
+The [final scans](V1.4_VALIDATION.md#exact-candidate-artifacts) count affected packages. One advisory can appear many times. The following assessment applies to the current Compose roles and Caddyfile.
+
+- Backend, 53 high entries across 16 advisories. Trivy listed no fixed versions. Of those entries, 36 involve util-linux tools such as mount and namespace operations, six involve SQLite features, four involve terminal handling and two involve systemd-homed. Three more involve dpkg source unpacking, ACL operations and Perl archive extraction. The services run as a non-root user without Linux capabilities. They use PostgreSQL and Python ZIP handling. No corresponding request or export path was identified. The two remaining glibc findings involve locale-specific conversions (CVE-2026-146838). The running API reported C.UTF-8 and UTF-8.
+- Web, Caddy 2.11.9. The high [go-jose RSA key parsing advisory](https://github.com/go-jose/go-jose/security/advisories/GHSA-mgcc-cww5-fp2q) and two medium entries (CVE-2026-116585 and CVE-2026-116586) have no listed v3 fix. GNM serves static files and proxies API calls. No route accepts client keys or encrypted tokens for processing by go-jose. Reassess before adding authentication or changing certificate sources.
+- Three medium entries for CVE-2026-128085 concern OpenTelemetry attribute truncation. Trivy lists 1.47.0 as fixed. Caddy has no tracing pipeline configured here. Track the upstream dependency update and rescan before enabling tracing. No extra module override was added for this unused path.
+
+These findings remain open. Refresh the database and scan the saved artifacts before cutover. Reassess new findings and any changes in privileges or input paths.

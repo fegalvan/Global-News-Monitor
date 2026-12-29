@@ -656,3 +656,13 @@ the URL lookup index and attempt measurements. Downgrading
 Downgrading `0013_world_map` removes rebuildable cell summaries. Keep the
 v1.2 recategorization recovery rules and verified backup procedure in force
 for any rollback across the v1.2 category boundary.
+
+## v1.4.0 cutover and rollback
+
+There is no schema change from v1.3. Keep revision `0016_country_profile`, both workers, the existing roles, retention settings and Caddy volumes.
+
+1. Wait for explicit merge and deployment approval. Verify pinned SSH, current service health, disk space, running platform manifests and protected configuration against the [v1.3 record](V1.3_PRODUCTION_VALIDATION.md). Stop on drift. Preserve the old images under separate rollback tags and save the Compose source and configuration securely.
+2. Recheck managed backup status. Take a fresh protected logical backup, verify its checksum, restore in isolation and check revision, role permissions, row counts, rollups and latest checkpoints. Never run the test suite on this copy. Confirm the prior API works with the restored schema.
+3. Rescan the [saved candidate archives](V1.4_VALIDATION.md#exact-candidate-artifacts). Verify SHA-256 before and after transfer. Load with Docker, verify the AMD64 manifests and tag for the existing project (`global-news-monitor-backend` and `app-web`). Use the existing production Compose files and protected environment under project `app`. Keep the `enrichment` profile enabled. Use `up -d --no-build --pull never api web scheduler article_enrichment` after workers finish their current jobs. Avoid overlapping collectors. A rebuild requires a new identity check, scan and rehearsal.
+4. Verify running manifests, HTTPS, health, OpenAPI 1.4.0, the fixed weekly comparison, chart and links, database counts and permissions. Check enrichment and at least two consecutive scheduled Events exports with advancing checkpoints and consistent rollups.
+5. If checks fail, stop candidate workers, restore the saved v1.3 tags and configuration and restart the previous services with the same no-build and no-pull flags. Repeat checks against 1.3.0. Preserve new rows. A database restore requires a separate recovery decision and reconciliation of later exports.
