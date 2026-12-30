@@ -88,7 +88,7 @@ The local tests were encouraging. The headline worker peaked at 43.1 MiB of memo
 
 On a fresh copy of the live database, the same queries finished, so I could count the work. PostgreSQL looked up 185,131 raw records to find the names and source hosts it needed. Keeping those two fields alongside the event's country, time, and category let the query read them directly. The new query returned exactly the same results on three countries across both time windows. When the update went onto Azure, both US requests finished in under half a second in the first test. [Production validation and before-and-after timings](V1.3_PRODUCTION_VALIDATION.md#seven-day-country-profiles)
 
-![Shared v1.3 and v1.4 Azure architecture with the headline worker enabled](architecture-v13.svg)
+![Shared v1.3 through v1.5 Azure architecture with the headline worker enabled](architecture-v13.svg)
 
 I tried the updated site on Azure with the headline worker still off. The Events scheduler completed two passes, fifteen minutes apart, and the dashboard came back with the same records. I then started the fourth container on the same VM and watched both workers through four more scheduled intervals. The title queue got shorter while Events kept up. I also saw two slower country-profile responses, even though every new sample completed and most took about half a second. That gave me something specific to watch as the database fills out its retention windows. [Staged rollout](V1.3_PRODUCTION_VALIDATION.md)
 
@@ -103,5 +103,13 @@ I also wanted to know how much of the reporting was about a particular place. In
 My longest uninterrupted stretch of local data was ten days. That was four days short of what I needed to compare two full weeks. The Azure collector had all 1,344 exports for December 15 through 28, so I could check the weekly results against the daily totals and then check each of the five countries separately. [Weekly checks and rollout](V1.4_VALIDATION.md#production-rollout)
 
 Two complete weeks are enough for that comparison. I still need more history to evaluate how well the unusual reporting indicator works across comparable weekdays.
+
+## Putting the headlines next to the map
+
+The map and the list of links used to be several sections apart. I could pick a country and see a count right away, but getting to the articles that might explain it meant scrolling past the charts. In the v1.5 candidate the map and headlines share the first view on a wider screen. On a phone there’s a shortcut straight to the headlines.
+
+That raised a question about what to put first. A headline that shows up on three sites sounds like a good lead until you find out they may all be running the same wire story. In one December sample, three hosts had the same headline about a protest in Israel. [ABC11 credited the Associated Press](https://abc11.com/story/israels-latest-anti-government-protest-turns-violent-new-leader-warns-incitement/20198126/). I couldn’t establish how many independent accounts were behind those links. The dashboard starts with the latest records and lets you compare matching headlines yourself.
+
+There was another catch. I asked for a full day ending at midnight on December 29. All 96 files were there, but the newest 240 links with titles covered just two quarter-hour timestamps. That’s why the headlines get a time range of their own. [The sample and its limits](V1.5_VALIDATION.md)
 
 I used ChatGPT to plan the work, research unfamiliar tools and concepts, talk through technical questions, and review decisions. Codex helped implement changes and run tests and assisted with deployment. Git and GitHub preserve the development history and give releases and their validation reports a specific version to point back to. [v1.4 release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.4.0) · [v1.3 history](https://github.com/fegalvan/Global-News-Monitor/commits/v1.3-improvements/) · [v1.2 release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.2.0) · [v1.1 release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.1.0)
