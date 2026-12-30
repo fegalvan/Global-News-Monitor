@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="340" viewBox="0 0 700 340" role="img" aria-labelledby="title desc">
+<title id="title">Pruning optimization v1.5.1</title>
+<desc id="desc">Comparison of the article title pruning query before and after optimization. The fix dropped execution time from an 8-second timeout to under 600 ms on Azure.</desc>
+<style>
+  text { font-family: system-ui, -apple-system, Segoe UI, sans-serif; fill: #172b43; text-anchor: middle; }
+  .heading { font-size: 16px; font-weight: 700; }
+  .label { font-size: 15px; font-weight: 650; }
+  .sub { font-size: 12px; }
+  .small { font-size: 11px; fill: #475569; }
+  .box { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.2; }
+  .bad { fill: #fef2f2; stroke: #ef4444; }
+  .good { fill: #f0fdf4; stroke: #22c55e; }
+  .arrow { stroke: #475569; stroke-width: 1.6; fill: none; }
+</style>
+<rect width="700" height="340" rx="10" fill="#fff"/>
+<text x="350" y="35" class="heading">Hunting the QueryCanceled Warning · v1.5.1</text>
+
+<!-- Before -->
+<g transform="translate(40, 70)">
+  <rect width="280" height="200" rx="8" class="box bad"/>
+  <text x="140" y="25" class="label" style="fill:#b91c1c;">Before: Lateral Subquery</text>
+  <text x="140" y="55" class="small">LATERAL max(export_time_utc)</text>
+  <text x="140" y="70" class="small">walks raw_events backwards</text>
+  
+  <rect x="40" y="100" width="200" height="50" rx="4" style="fill:#fee2e2; stroke:#f87171;"/>
+  <text x="140" y="123" class="label" style="fill:#991b1b;">&gt; 8,000 ms</text>
+  <text x="140" y="140" class="sub">QueryCanceled Timeout</text>
+  
+  <text x="140" y="180" class="small">Sequential Scan guess</text>
+</g>
+
+<!-- After -->
+<g transform="translate(380, 70)">
+  <rect width="280" height="200" rx="8" class="box good"/>
+  <text x="140" y="25" class="label" style="fill:#15803d;">After: 2-Step + Index Force</text>
+  <text x="140" y="55" class="small">SET LOCAL enable_seqscan = off</text>
+  <text x="140" y="70" class="small">Bounded slot DELETE (1,000)</text>
+
+  <rect x="40" y="100" width="200" height="50" rx="4" style="fill:#dcfce7; stroke:#4ade80;"/>
+  <text x="140" y="123" class="label" style="fill:#166534;">566 ms (Azure B1ms)</text>
+  <text x="140" y="140" class="sub">Index Scan used</text>
+
+  <text x="140" y="180" class="small">26 ms on local restore</text>
+</g>
+
+<path d="M320 170 H380" class="arrow" marker-end="url(#arrow-head)"/>
+<defs>
+  <marker id="arrow-head" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 L10 5 L0 10 Z" fill="#475569"/>
+  </marker>
+</defs>
+
+<text x="350" y="300" class="sub">Fixing the article_enrichment prune phase bottleneck</text>
+<text x="350" y="320" class="small">Commit e443424 forces idx_raw_source_url_key index on Azure</text>
+</svg>

@@ -11,6 +11,7 @@ export type MapData = {
 }
 
 export type Analytics = {
+  checked_at_utc?: string
   summary: { total_events: number; geolocated_events: number; countries_with_events: number }
   series: Sample[]
   coverage: Coverage[]

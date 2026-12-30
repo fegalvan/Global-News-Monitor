@@ -1,6 +1,6 @@
 # Global News Monitor API
 
-**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.0`: it adds a [headline sample](#headline-sample) (`GET /briefing`) and preserves [the v1.4 response fields](#v14-additions). See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.1`: it adds a [headline sample](#headline-sample) (`GET /briefing`), [read-time country name resolution](#country-name-mapping), and clamps future comparison windows to the latest elapsed UTC hour. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
 
 The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
@@ -32,7 +32,7 @@ classification labels and source links as references to the reporting used by GD
 | Endpoint | Parameters | Response |
 | --- | --- | --- |
 | `GET /events` | Shared filters, `limit` (1–200, default 50), `before_time` and `before_id` | `filters`, `limit`, `rows`, `next_cursor` |
-| `GET /analytics` | Shared filters, `bucket=hour\|day` (default `hour`), `include_map=false` to skip the legacy grid | `filters`, `bucket`, `summary`, `series`, `coverage`, `country_counts`, `country_counts_truncated`, `category_counts`, `map` |
+| `GET /analytics` | Shared filters, `bucket=hour\|day` (default `hour`), `include_map=false` to skip the legacy grid | `filters`, `bucket`, `summary`, `series`, `coverage`, `country_counts`, `country_counts_truncated`, `category_counts`, `map`, `checked_at_utc` |
 | `GET /map` | Shared filters plus optional `south`, `west`, `north`, `east` | All matched coordinates in the viewport grouped into a bounded grid |
 | `GET /countries` | None | Static catalogue of FIPS event geography codes |
 | `GET /country-profile` | Shared filters with a required mapped `country`, `include_sources=false` to skip domain counts | Leading location names and, by default, source domains by record count |
@@ -71,7 +71,13 @@ two-character FIPS codes. The API still accepts three-character inputs for
 compatibility with older callers. The country catalogue supplies the codes
 used by current ingestion. Pass `category` as
 `conflict`, `protest`, `politics`, `diplomacy`, `economics`, `cyber`, or
-`crisis`. Use `start` (inclusive) and `end` (exclusive) as ISO 8601 timestamps
+`crisis`.
+
+### Country name mapping
+
+In v1.5.1, the API resolves legacy FIPS codes at read-time via `resolve_country_name()`. For example, `GV` resolves to "Guinea" (formerly "Equatorial Guinea" in some lookups) and `LO` resolves to "Slovakia" (formerly "Czechoslovakia"). Historical records are not rewritten, and raw codes remain untouched.
+
+Use `start` (inclusive) and `end` (exclusive) as ISO 8601 timestamps
 with a UTC offset. Windows span at most 30 days. The default end is the current
 time and the default start is 24 hours before the end, or the `hours` window
 specified for spikes and tension. An explicit start takes precedence over

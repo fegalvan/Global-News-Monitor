@@ -8,11 +8,24 @@ COUNTRY_NAME_BY_CODE = load_lookup("fips.tsv")
 ACTOR_COUNTRY_NAMES = {
     code: name for code, name in load_lookup("actors.tsv").items() if len(code) == 3
 }
-# Keep common display names used by the dashboard and Natural Earth.
+# Keep common display names used by the dashboard and Natural Earth, and
+# correct upstream GDELT FIPS labels without rewriting historical rows.
 COUNTRY_NAME_BY_CODE.update({
     "CF": "Republic of the Congo",
+    "GV": "Guinea",
+    "LO": "Slovakia",
     "VM": "Vietnam",
 })
+
+
+def resolve_country_name(code: str | None, stored_name: str | None = None) -> str:
+    """Resolve display name from event FIPS code, falling back to stored label."""
+    normalized = str(code).strip().upper() if code is not None else ""
+    canonical = COUNTRY_NAME_BY_CODE.get(normalized)
+    if canonical is not None:
+        return canonical
+    fallback = str(stored_name).strip() if stored_name is not None else ""
+    return fallback or UNKNOWN_COUNTRY_NAME
 
 
 def country_identity(value: str | None) -> tuple[str | None, str, str]:

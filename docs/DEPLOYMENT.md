@@ -667,7 +667,15 @@ There is no schema change from v1.3. Keep revision `0016_country_profile`, both 
 4. Verify running manifests, HTTPS, health, OpenAPI 1.4.0, the fixed weekly comparison, chart and links, database counts and permissions. Check enrichment and at least two consecutive scheduled Events exports with advancing checkpoints and consistent rollups.
 5. If checks fail, stop candidate workers, restore the saved v1.3 tags and configuration and restart the previous services with the same no-build and no-pull flags. Repeat checks against 1.3.0. Preserve new rows. A database restore requires a separate recovery decision and reconciliation of later exports.
 
-## v1.5.0 cutover and rollback
+## v1.5.1 cutover and rollback
+
+There is no schema change from v1.5.0. Keep revision `0016_country_profile`, both workers, the existing roles, retention settings, hardened overlay, and Caddy certificate volumes.
+
+1. **Prune diagnostics and index plan**: v1.5.1 adds phase logging (`article_phase`) to `article_enrichment` and scopes `SET LOCAL enable_seqscan = off` to the single `prune_titles` key lookup to ensure the `idx_raw_source_url_key` index is used on Azure B1ms.
+2. **Rollback tags**: Preserve the verified v1.5.0 images as `gnm-v151-rollback:backend` and `gnm-v151-rollback:web`.
+3. **Rehearsal and verification**: Verify candidate images (`gnm-v151-api:e443424` and `gnm-v151-web:682bc47`). Check that the title pruning phase completes in under 1 second without timing out, and verify that the 7-day Cuba Trends comparison correctly retains its start and end timestamps.
+4. If recovery is needed, roll back to the `gnm-v151-rollback` tags using `--no-build --pull never`.
+
 
 There is no schema change from v1.4.0. Keep revision `0016_country_profile`, both workers, the existing roles, retention settings, hardened overlay, and Caddy certificate volumes.
 

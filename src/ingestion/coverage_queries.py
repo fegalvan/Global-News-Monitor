@@ -2,6 +2,7 @@
 
 from src.db import fetch_one
 from src.ingestion.dashboard_queries import EventFilters, GEOGRAPHIC_PRECISION_SQL
+from src.utils.country_mapping import resolve_country_name
 
 RECORD_LIMIT = 20_000
 CONTEXT_POOL = 72
@@ -46,7 +47,7 @@ def fetch_source_coverage(
     page_source = "ranked" if varied else "representatives"
     # OFFSET 0 keeps each raw URL lookup tied to the capped slice. PostgreSQL
     # otherwise chose to hash join by scanning the full raw table in Azure.
-    return fetch_one(connection, f"""
+    result = fetch_one(connection, f"""
         WITH recent AS MATERIALIZED (
             SELECT event_id, raw_event_id, event_time_utc
             FROM normalized_events
@@ -88,7 +89,7 @@ def fetch_source_coverage(
             ORDER BY last_seen DESC, latest_id DESC LIMIT %s
         ), representatives AS (
             SELECT p.*, n.primary_category AS category, n.event_code, n.actor1_name, n.actor2_name,
-                   n.country_name, nullif(r.action_geo_full_name, '') AS location_name,
+                   n.country_code, n.country_name, nullif(r.action_geo_full_name, '') AS location_name,
                    r.global_event_id::text AS gdelt_id, {GEOGRAPHIC_PRECISION_SQL} AS geographic_precision
             FROM candidate_links p JOIN normalized_events n ON n.event_id = p.latest_id
             JOIN raw_events r ON r.id = n.raw_event_id
@@ -110,7 +111,8 @@ def fetch_source_coverage(
                (SELECT coalesce(json_agg(
                     json_build_object('url', page.url, 'domain', domain, 'record_count', records,
                         'latest_record_time', last_seen, 'category', category, 'event_code', event_code,
-                        'actor1_name', actor1_name, 'actor2_name', actor2_name, 'country_name', country_name,
+                        'actor1_name', actor1_name, 'actor2_name', actor2_name, 'country_code', country_code,
+                        'country_name', country_name,
                         'location_name', location_name, 'geographic_precision', geographic_precision, 'gdelt_id', gdelt_id,
                         'title', title, 'language', language, 'title_source',
                             CASE WHEN title IS NOT NULL THEN 'gdelt_gkg' END)
@@ -118,3 +120,8 @@ def fetch_source_coverage(
         """, (*params, RECORD_LIMIT + 1, RECORD_LIMIT, SOURCE_HOST, domain, domain, search, search,
               candidate_limit, article_limit, article_offset, RECORD_LIMIT, search,
               probe_limit, article_offset + article_limit))
+    if result and result.get("articles"):
+        for article in result["articles"]:
+            code = article.pop("country_code", None)
+            article["country_name"] = resolve_country_name(code, article.get("country_name"))
+    return result

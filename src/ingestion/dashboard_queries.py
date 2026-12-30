@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from src.db import fetch_all, fetch_one
 from src.ingestion.transform import SOURCE
+from src.utils.country_mapping import UNKNOWN_COUNTRY_NAME, resolve_country_name
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,7 @@ def fetch_events(connection, filters: EventFilters, *, limit: int, before: tuple
         where += " AND (event_time_utc, event_id) < (%s, %s)"
         params += before
 
-    return fetch_all(
+    rows = fetch_all(
         connection,
         f"""
         WITH page AS (
@@ -74,6 +75,12 @@ def fetch_events(connection, filters: EventFilters, *, limit: int, before: tuple
         """,
         (*params, limit + 1),
     )
+    for row in rows:
+        code = row["country_code"]
+        row["country_name"] = resolve_country_name(code, row["country_name"])
+        if code is not None and str(code).strip() != "" and row["country_name"] != UNKNOWN_COUNTRY_NAME:
+            row["country_status"] = "mapped"
+    return rows
 
 
 def whole_hours(filters: EventFilters) -> tuple[datetime, datetime]:
@@ -164,7 +171,11 @@ def fetch_analytics(connection, filters: EventFilters, *, bucket: str, include_m
             case 3:
                 series.append({"bucket_start": row["bucket_start"], "count": row["count"]})
             case 5:
-                countries.append({key: row[key] for key in ("country_code", "country_name", "count")})
+                countries.append({
+                    "country_code": row["country_code"],
+                    "country_name": resolve_country_name(row["country_code"], row["country_name"]),
+                    "count": row["count"],
+                })
             case 6:
                 categories.append({key: row[key] for key in ("primary_category", "count")})
     countries.sort(key=lambda row: (-row["count"], row["country_code"] or "~"))

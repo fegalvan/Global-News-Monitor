@@ -3,6 +3,9 @@ from decimal import Decimal
 from uuid import uuid4
 
 from src.ingestion.repository import (
+    fetch_event_stats,
+    fetch_recent_normalized_events,
+    fetch_spike_rows,
     insert_dropped_events,
     insert_data_quality_audit,
     insert_checkpoint,
@@ -243,3 +246,67 @@ def test_advisory_lock_helpers_read_boolean_fields():
 
     assert try_acquire_ingestion_lock(connection) is True
     assert release_ingestion_lock(connection) is True
+
+
+def test_fetch_recent_normalized_events_resolves_stale_country_labels():
+    class RowsCursor(FakeCursor):
+        def fetchall(self):
+            return [
+                {"country_code": "GV", "country_name": "Equatorial Guinea"},
+                {"country_code": "EK", "country_name": "Equatorial Guinea"},
+                {"country_code": "LO", "country_name": "Czechoslovakia"},
+                {"country_code": "EZ", "country_name": "Czech Republic"},
+            ]
+
+    rows = fetch_recent_normalized_events(FakeConnection(RowsCursor()), limit=4)
+    assert rows == [
+        {"country_code": "GV", "country_name": "Guinea"},
+        {"country_code": "EK", "country_name": "Equatorial Guinea"},
+        {"country_code": "LO", "country_name": "Slovakia"},
+        {"country_code": "EZ", "country_name": "Czech Republic"},
+    ]
+
+
+def test_fetch_event_stats_consolidates_mixed_country_labels_by_code():
+    class StatsCursor(FakeCursor):
+        def __init__(self):
+            super().__init__()
+            self.calls = 0
+
+        def fetchone(self):
+            return {"total_events": 12, "unknown_country_count": 2}
+
+        def fetchall(self):
+            self.calls += 1
+            if self.calls == 2:
+                return [
+                    {"country_code": "GV", "country_name": "Equatorial Guinea", "count": 3},
+                    {"country_code": "GV", "country_name": "Guinea", "count": 2},
+                    {"country_code": "EK", "country_name": "Equatorial Guinea", "count": 4},
+                    {"country_code": "LO", "country_name": "Czechoslovakia", "count": 1},
+                    {"country_code": "LO", "country_name": "Slovakia", "count": 1},
+                    {"country_code": "GV", "country_name": "Unknown", "count": 1},
+                ]
+            return []
+
+    stats = fetch_event_stats(FakeConnection(StatsCursor()), hours=24)
+    assert stats["top_countries"] == [
+        {"country_name": "Guinea", "count": 6},
+        {"country_name": "Equatorial Guinea", "count": 4},
+        {"country_name": "Slovakia", "count": 2},
+    ]
+    assert stats["overview"]["unknown_country_count"] == 0
+
+
+def test_fetch_spike_rows_passes_canonical_country_lookup_arrays():
+    cursor = FakeCursor()
+    fetch_spike_rows(FakeConnection(cursor), hours=24)
+    query, params = cursor.executed[0]
+    assert "unnest(%s::text[], %s::text[])" in query
+    codes, names = params[0], params[1]
+    lookup = dict(zip(codes, names))
+    assert lookup["GV"] == "Guinea"
+    assert lookup["EK"] == "Equatorial Guinea"
+    assert lookup["LO"] == "Slovakia"
+    assert lookup["EZ"] == "Czech Republic"
+    assert params[2:] == (24, 24)

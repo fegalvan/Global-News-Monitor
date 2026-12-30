@@ -1,6 +1,7 @@
 """Run a small, independent pass over GDELT GKG page titles."""
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from html import unescape
 import logging
@@ -25,6 +26,23 @@ LANGUAGE = re.compile(r"(?:^|;)srclc:([a-z]{2,3})(?:;|$)")
 CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 LOCK_ID = 74130812
 POLL_SECONDS = 15 * 60
+
+
+@contextmanager
+def _phase(name: str, slot: datetime | None = None):
+    started = monotonic()
+    stamp = slot.isoformat() if slot is not None else "-"
+    try:
+        yield
+    except DatabaseError as exc:
+        # Server messages and query parameters can contain article URLs.
+        logger.warning(
+            "article_phase phase=%s slot=%s elapsed_s=%.3f error_type=%s canceled=%s",
+            name, stamp, monotonic() - started, type(exc).__name__, exc.sqlstate == "57014",
+        )
+        raise
+    else:
+        logger.info("article_phase phase=%s slot=%s elapsed_s=%.3f", name, stamp, monotonic() - started)
 
 
 def read_matching_titles(spool, eligible: dict[str, datetime]) -> dict[str, tuple]:
@@ -58,15 +76,16 @@ def read_matching_titles(spool, eligible: dict[str, datetime]) -> dict[str, tupl
 
 def enrich_slot(connection, session: requests.Session, slot: datetime) -> tuple[str, int]:
     started = monotonic()
-    urls = connection.execute("""
-        SELECT btrim(r.raw_payload->>'SOURCEURL') AS url, max(r.export_time_utc) AS event_export,
-               count(*) FILTER (WHERE r.export_time_utc = %s)::int AS slot_records
-        FROM raw_events r JOIN gdelt_export_checkpoints c USING (source, export_time_utc)
-        WHERE r.source = %s AND c.status = 'completed'
-          AND r.export_time_utc BETWEEN %s - interval '1 hour' AND %s + interval '15 minutes'
-          AND length(btrim(r.raw_payload->>'SOURCEURL')) BETWEEN 1 AND 4096
-        GROUP BY 1
-    """, (slot, SOURCE, slot, slot)).fetchall()
+    with _phase("slot_lookup", slot):
+        urls = connection.execute("""
+            SELECT btrim(r.raw_payload->>'SOURCEURL') AS url, max(r.export_time_utc) AS event_export,
+                   count(*) FILTER (WHERE r.export_time_utc = %s)::int AS slot_records
+            FROM raw_events r JOIN gdelt_export_checkpoints c USING (source, export_time_utc)
+            WHERE r.source = %s AND c.status = 'completed'
+              AND r.export_time_utc BETWEEN %s - interval '1 hour' AND %s + interval '15 minutes'
+              AND length(btrim(r.raw_payload->>'SOURCEURL')) BETWEEN 1 AND 4096
+            GROUP BY 1
+        """, (slot, SOURCE, slot, slot)).fetchall()
     eligible = {row["url"]: row["event_export"] for row in urls}
     own = {row["url"]: row["slot_records"] for row in urls if row["slot_records"]}
     status = "completed"
@@ -95,7 +114,7 @@ def enrich_slot(connection, session: requests.Session, slot: datetime) -> tuple[
             status = "failed"
 
     write_started = monotonic()
-    with connection.transaction(), connection.cursor() as cursor:
+    with _phase("slot_write", slot), connection.transaction(), connection.cursor() as cursor:
         if matches:
             cursor.executemany("""
                 INSERT INTO article_metadata AS old (url_key, url, title, language, metadata_slot, event_export)
@@ -193,25 +212,50 @@ def prune_titles(connection) -> tuple[int, int, int]:
             FROM gdelt_export_checkpoints WHERE source = %s AND status = 'completed'
         """, (SOURCE,)).fetchone()["cutoff"]
         candidates = connection.execute("""
-            SELECT m.url_key, latest.slot FROM (
-                SELECT url_key, url FROM article_metadata WHERE event_export < %s
-                ORDER BY event_export, url_key LIMIT 1000
-            ) m LEFT JOIN LATERAL (
-                SELECT max(r.export_time_utc) AS slot FROM raw_events r
-                WHERE (r.raw_payload->>'SOURCEURL') IS NOT NULL
-                  AND md5(btrim(r.raw_payload->>'SOURCEURL')) = m.url_key
-                  AND btrim(r.raw_payload->>'SOURCEURL') = m.url
-            ) latest ON true
+            SELECT url_key, url FROM article_metadata WHERE event_export < %s
+            ORDER BY event_export, url_key LIMIT 1000
         """, (cutoff,)).fetchall()
-        expired = [row["url_key"] for row in candidates if row["slot"] is None]
-        kept = [(row["slot"], row["url_key"], row["slot"]) for row in candidates if row["slot"] is not None]
+        expired: list[str] = []
+        kept: list[tuple] = []
+        if candidates:
+            keys = [row["url_key"] for row in candidates]
+            # Drive the lookup through idx_raw_source_url_key rather than a
+            # LATERAL or Seq Scan (Postgres lacks expression stats on
+            # md5(btrim(...)) and estimates all rows match = ANY(1000 keys),
+            # hitting statement_timeout on Azure B1ms).
+            connection.execute("SET LOCAL enable_seqscan = off")
+            matches = connection.execute("""
+                SELECT md5(btrim(r.raw_payload->>'SOURCEURL')) AS url_key,
+                       btrim(r.raw_payload->>'SOURCEURL') AS url,
+                       max(r.export_time_utc) AS slot
+                FROM raw_events r
+                WHERE (r.raw_payload->>'SOURCEURL') IS NOT NULL
+                  AND md5(btrim(r.raw_payload->>'SOURCEURL')) = ANY(%s)
+                GROUP BY 1, 2
+            """, (keys,)).fetchall()
+            connection.execute("RESET enable_seqscan")
+            latest_by_pair = {(row["url_key"], row["url"]): row["slot"] for row in matches}
+            for row in candidates:
+                slot = latest_by_pair.get((row["url_key"], row["url"]))
+                if slot is None:
+                    expired.append(row["url_key"])
+                else:
+                    kept.append((slot, row["url_key"], slot))
         updated = 0
         if kept:
             with connection.cursor() as cursor:
                 cursor.executemany("UPDATE article_metadata SET event_export = %s WHERE url_key = %s AND event_export < %s", kept)
                 updated = cursor.rowcount
-        deleted = connection.execute("DELETE FROM article_metadata WHERE url_key = ANY(%s)", (expired,)).rowcount
-        slots = connection.execute("DELETE FROM article_enrichment_slots WHERE export_slot < %s", (cutoff,)).rowcount
+        deleted = connection.execute(
+            "DELETE FROM article_metadata WHERE url_key = ANY(%s)", (expired,),
+        ).rowcount if expired else 0
+        # Bound catch-up work after a gap, just as for title candidates above.
+        slots = connection.execute("""
+            DELETE FROM article_enrichment_slots WHERE export_slot IN (
+                SELECT export_slot FROM article_enrichment_slots
+                WHERE export_slot < %s ORDER BY export_slot LIMIT 1000
+            )
+        """, (cutoff,)).rowcount
     return deleted, updated, slots
 
 
@@ -222,11 +266,14 @@ def sync_titles(*, end: datetime, lookback_hours: int, max_slots: int) -> list[t
         if not locked["acquired"]:
             logger.info("article_enrichment skipped because another pass is active")
             return outcomes
-        for stamp in select_title_slots(connection, end, lookback_hours, max_slots):
+        with _phase("selection"):
+            selected = select_title_slots(connection, end, lookback_hours, max_slots)
+        for stamp in selected:
             slot = stamp.astimezone(timezone.utc)
             status, matched = enrich_slot(connection, session, slot)
             outcomes.append((slot, status, matched))
-        deleted, refreshed, slots = prune_titles(connection)
+        with _phase("prune"):
+            deleted, refreshed, slots = prune_titles(connection)
         logger.info("article_cleanup removed_titles=%d refreshed_titles=%d removed_slots=%d", deleted, refreshed, slots)
     return outcomes
 
@@ -252,9 +299,13 @@ def main() -> None:
         try:
             sync_titles(end=end, lookback_hours=args.lookback_hours, max_slots=args.max_slots)
         except DatabaseError as exc:
+            logger.warning(
+                "article_pass_failed error_type=%s elapsed_s=%.3f canceled=%s",
+                type(exc).__name__, monotonic() - started, exc.sqlstate == "57014",
+            )
             if not args.watch:
-                raise
-            logger.warning("article_pass_failed error_type=%s", type(exc).__name__)
+                # Exit unsuccessfully without printing the server's error details.
+                raise SystemExit(1) from None
         if not args.watch:
             break
         sleep(max(0, POLL_SECONDS - (monotonic() - started)))

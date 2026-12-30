@@ -614,3 +614,26 @@ I wanted a way to notice when the same headline turned up on several sites witho
 **The share sentence** reads the first eligible change from the existing Trends comparison. It uses the same worldwide denominators, coverage checks and time boundaries. The coverage link fixes that period and country in the URL. There’s no text generation, model subscription or extra history query.
 
 The [validation notes](V1.5_VALIDATION.md) show what happened on six days of retained data. [API shape](API_REFERENCE.md#headline-sample)
+
+## Map layers and lazy loading in v1.5.1
+
+The **Night Ops** map (v1.5.1) uses a multi-layer stack to keep the data visible without losing the geographic context. Instead of a single flat image, it builds the view from the bottom up.
+
+![Night Ops map layer stack showing ocean, countries, cells, and labels](map-layers-v151.svg)
+
+- **Ocean and Graticule**: A dark slate base with coordinate lines (30° global, 10° on zoom, zIndex 390).
+- **Country Polygons**: Interactive shapes with slate fills or choropleth coloring (zIndex 400).
+- **Density Cells**: Translucent canvas squares with a subtle stroke (zIndex 420).
+- **Borders and Coastlines**: A non-interactive pane drawn *above* the density cells to keep land shapes recognizable (zIndex 440), with a highlight outline pane for hover and selection (zIndex 450).
+- **Labels**: Land-interior uppercase labels that use the longest interior chord for placement (zIndex 460).
+
+To keep the initial dashboard fast, I use a **lazy 1:50m atlas**. The site initially loads only the 107 KB world-atlas (1:110m). When someone zooms past 2.0 or clicks a "Zoom to" region button, the frontend dynamically imports the 756 KB 1:50m detail.
+
+## Pruning metadata at scale
+
+As the `article_metadata` table grew toward half a million rows, the `prune_titles` task in the headline worker started hitting an 8-second timeout on Azure. The database was walking the entire raw events table backwards to find the latest export time for each URL.
+
+![Before and after diagram of the pruning optimization](title-pruning-v151.svg)
+
+The fix in v1.5.1 uses a two-step lookup and a bounded `DELETE` (LIMIT 1,000). To ensure it hits the `idx_raw_source_url_key` index, the worker explicitly runs `SET LOCAL enable_seqscan = off` before the query. On the live Azure B1ms database, this dropped the execution time from an 8,000 ms timeout to 566 ms. [v1.5.1 validation](V1.5.1_VALIDATION.md)
+

@@ -116,6 +116,7 @@ def events(
 @router.get("/analytics")
 def analytics(params: DashboardFilters, bucket: Literal["hour", "day"] = "hour", include_map: bool = True):
     filters = params.window()
+    checked_at = datetime.now(timezone.utc)
     with get_connection() as connection, read_snapshot(connection):
         result = fetch_analytics(connection, filters, bucket=bucket, include_map=include_map)
 
@@ -130,6 +131,7 @@ def analytics(params: DashboardFilters, bucket: Literal["hour", "day"] = "hour",
     return {
         "filters": filters,
         "bucket": bucket,
+        "checked_at_utc": checked_at,
         "summary": result,
         "series": series,
         "coverage": coverage,
@@ -167,11 +169,17 @@ def country_profile(params: DashboardFilters, include_sources: bool = True):
     }
 
 
+def comparison_end(selected: datetime, now: datetime) -> datetime:
+    """Early export labels must not finish a future UTC hour."""
+    return min(selected, now).astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+
 @router.get("/history")
 def history(params: DashboardFilters):
     filters = params.window()
     with get_connection() as connection, read_snapshot(connection):
-        return fetch_history(connection, filters.end, filters.country, filters.category)
+        end = comparison_end(filters.end, datetime.now(timezone.utc))
+        return fetch_history(connection, end, filters.country, filters.category)
 
 
 @router.get("/coverage")

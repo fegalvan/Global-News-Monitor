@@ -12,25 +12,54 @@ from uuid import UUID
 import psycopg
 
 from src.ingestion.dashboard_queries import EventFilters
+from src.utils.country_mapping import (
+    COUNTRY_NAME_BY_CODE,
+    UNKNOWN_COUNTRY_NAME,
+    resolve_country_name,
+)
 
 SPIKES_SQL = """
-WITH recent AS (
+WITH country_lookup(code, name) AS (
+    SELECT * FROM unnest(%s::text[], %s::text[])
+),
+recent_raw AS (
     SELECT
         primary_category AS category,
+        country_code,
         country_name,
-        COUNT(*) AS recent_count
+        COUNT(*) AS count
     FROM normalized_events
     WHERE {recent}
+    GROUP BY 1, 2, 3
+),
+recent AS (
+    SELECT
+        r.category,
+        COALESCE(cl.name, NULLIF(BTRIM(r.country_name), ''), 'Unknown') AS country_name,
+        SUM(r.count) AS recent_count
+    FROM recent_raw r
+    LEFT JOIN country_lookup cl ON cl.code = UPPER(BTRIM(r.country_code))
     GROUP BY 1, 2
+),
+baseline_raw AS (
+    SELECT
+        primary_category AS category,
+        country_code,
+        country_name,
+        date_trunc('day', event_time_utc AT TIME ZONE 'UTC') AS day_bucket,
+        COUNT(*) AS count
+    FROM normalized_events
+    WHERE {baseline}
+    GROUP BY 1, 2, 3, 4
 ),
 baseline_daily AS (
     SELECT
-        primary_category AS category,
-        country_name,
-        date_trunc('day', event_time_utc AT TIME ZONE 'UTC') AS day_bucket,
-        COUNT(*) AS daily_count
-    FROM normalized_events
-    WHERE {baseline}
+        b.category,
+        COALESCE(cl.name, NULLIF(BTRIM(b.country_name), ''), 'Unknown') AS country_name,
+        b.day_bucket,
+        SUM(b.count) AS daily_count
+    FROM baseline_raw b
+    LEFT JOIN country_lookup cl ON cl.code = UPPER(BTRIM(b.country_code))
     GROUP BY 1, 2, 3
 ),
 baseline_stats AS (
@@ -553,7 +582,10 @@ def fetch_recent_normalized_events(
             """,
             (safe_limit,),
         )
-        return list(cursor.fetchall())
+        rows = list(cursor.fetchall())
+    for row in rows:
+        row["country_name"] = resolve_country_name(row["country_code"], row["country_name"])
+    return rows
 
 
 def fetch_recent_ingestion_runs(
@@ -658,13 +690,6 @@ def fetch_event_stats(
                 ) AS missing_geo_count,
                 SUM(
                     CASE
-                        WHEN COALESCE(NULLIF(BTRIM(country_name), ''), 'Unknown') = 'Unknown'
-                        THEN 1
-                        ELSE 0
-                    END
-                ) AS unknown_country_count,
-                SUM(
-                    CASE
                         WHEN category_reason = 'fallback_unknown_event_code'
                         THEN 1
                         ELSE 0
@@ -690,21 +715,26 @@ def fetch_event_stats(
 
         cursor.execute(
             """
-            WITH normalized_country AS (
-                SELECT
-                    COALESCE(NULLIF(BTRIM(country_name), ''), 'Unknown') AS country_name
-                FROM normalized_events
-                WHERE event_time_utc >= NOW() - make_interval(hours => %s)
-            )
-            SELECT country_name, COUNT(*) AS count
-            FROM normalized_country
-            GROUP BY country_name
-            ORDER BY count DESC, country_name ASC
-            LIMIT 10
+            SELECT
+                NULLIF(UPPER(BTRIM(country_code)), '') AS country_code,
+                COALESCE(NULLIF(BTRIM(country_name), ''), 'Unknown') AS country_name,
+                COUNT(*) AS count
+            FROM normalized_events
+            WHERE event_time_utc >= NOW() - make_interval(hours => %s)
+            GROUP BY 1, 2
             """,
             (safe_hours,),
         )
-        top_countries = list(cursor.fetchall())
+        counts_by_name: dict[str, int] = {}
+        for row in cursor.fetchall():
+            name = resolve_country_name(row["country_code"], row["country_name"])
+            counts_by_name[name] = counts_by_name.get(name, 0) + int(row["count"])
+        top_countries = [
+            {"country_name": name, "count": count}
+            for name, count in sorted(counts_by_name.items(), key=lambda item: (-item[1], item[0]))[:10]
+        ]
+        if overview:
+            overview["unknown_country_count"] = counts_by_name.get(UNKNOWN_COUNTRY_NAME, 0)
 
         cursor.execute(
             """
@@ -745,8 +775,12 @@ def fetch_spike_rows(
         baseline_window = replace(filters, start=filters.end - timedelta(days=15), end=filters.start)
         baseline, baseline_params = baseline_window.where()
         params += baseline_params
+    codes, names = zip(*sorted(COUNTRY_NAME_BY_CODE.items())) if COUNTRY_NAME_BY_CODE else ((), ())
     with connection.cursor() as cursor:
-        cursor.execute(SPIKES_SQL.format(recent=recent, baseline=baseline), params)
+        cursor.execute(
+            SPIKES_SQL.format(recent=recent, baseline=baseline),
+            (list(codes), list(names), *params),
+        )
         return list(cursor.fetchall())
 
 
