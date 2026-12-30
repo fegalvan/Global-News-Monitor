@@ -92,13 +92,15 @@ def test_prune_limits_old_slots_and_keeps_retained_urls(connection):
         {"url_key": "collision", "url": "https://example.invalid/other-url", "slot": END},
     ]
     connection.execute.side_effect = [
-        result(cutoff=cutoff), candidates, matches, Mock(rowcount=2), Mock(rowcount=1000),
+        result(cutoff=cutoff), candidates, Mock(), matches, Mock(), Mock(rowcount=2), Mock(rowcount=1000),
     ]
     cursor = connection.cursor.return_value.__enter__.return_value
     cursor.rowcount = 1
     assert worker.prune_titles(connection) == (2, 1, 1000)
     assert cursor.executemany.call_args.args[1] == [(END, "retained", END)]
-    lookup_call, title_delete, slot_delete = connection.execute.call_args_list[-3:]
+    seq_off, lookup_call, seq_reset, title_delete, slot_delete = connection.execute.call_args_list[-5:]
+    assert seq_off.args[0] == "SET LOCAL enable_seqscan = off"
+    assert seq_reset.args[0] == "RESET enable_seqscan"
     assert "md5(btrim(r.raw_payload->>'SOURCEURL')) = ANY(%s)" in " ".join(lookup_call.args[0].split())
     assert lookup_call.args[1] == (["retained", "collision", "expired"],)
     assert title_delete.args[1] == (["collision", "expired"],)

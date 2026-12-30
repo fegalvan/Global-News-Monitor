@@ -220,8 +220,10 @@ def prune_titles(connection) -> tuple[int, int, int]:
         if candidates:
             keys = [row["url_key"] for row in candidates]
             # Drive the lookup through idx_raw_source_url_key rather than a
-            # LATERAL max(export_time_utc) scan, which walks raw_events
-            # backwards for every expired URL and hits statement_timeout.
+            # LATERAL or Seq Scan (Postgres lacks expression stats on
+            # md5(btrim(...)) and estimates all rows match = ANY(1000 keys),
+            # hitting statement_timeout on Azure B1ms).
+            connection.execute("SET LOCAL enable_seqscan = off")
             matches = connection.execute("""
                 SELECT md5(btrim(r.raw_payload->>'SOURCEURL')) AS url_key,
                        btrim(r.raw_payload->>'SOURCEURL') AS url,
@@ -231,6 +233,7 @@ def prune_titles(connection) -> tuple[int, int, int]:
                   AND md5(btrim(r.raw_payload->>'SOURCEURL')) = ANY(%s)
                 GROUP BY 1, 2
             """, (keys,)).fetchall()
+            connection.execute("RESET enable_seqscan")
             latest_by_pair = {(row["url_key"], row["url"]): row["slot"] for row in matches}
             for row in candidates:
                 slot = latest_by_pair.get((row["url_key"], row["url"]))
