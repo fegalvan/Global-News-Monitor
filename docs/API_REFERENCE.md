@@ -1,8 +1,8 @@
 # Global News Monitor API
 
-**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.1`: it adds a [headline sample](#headline-sample) (`GET /briefing`), [read-time country name resolution](#country-name-mapping), and clamps future comparison windows to the latest elapsed UTC hour. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.2`: it builds on the v1.5.1 [headline sample](#headline-sample) (`GET /briefing`), [read-time country name resolution](#country-name-mapping), and elapsed-hour clamping, and adds cell inspection (`GET /map/cell`), opt-in `include_geography=true` on `GET /briefing`, and cached public observation routes (`/observations/*`). See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
 
-The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`. In v1.5.2, the API reports `1.5.2` and adds cell inspection (`GET /map/cell`), opt-in `include_geography=true` on `GET /briefing`, and cached public observation routes (`GET /observations/weather`, `GET /observations/earthquakes`, `GET /observations/earth-image`, and `GET /observations/earth-image/file`).
+The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
 ## API Endpoints
 
