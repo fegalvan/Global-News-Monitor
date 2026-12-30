@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="420" viewBox="0 0 600 420" role="img" aria-labelledby="title desc">
+<title id="title">Night Ops map layer stack (v1.5.1)</title>
+<desc id="desc">A diagram showing the vertical stack of the interactive map, from the base ocean layer up to the land-anchored labels.</desc>
+<style>
+  text { font-family: system-ui, -apple-system, Segoe UI, sans-serif; fill: #172b43; text-anchor: middle; }
+  .heading { font-size: 16px; font-weight: 700; }
+  .label { font-size: 14px; font-weight: 600; }
+  .sub { font-size: 12px; fill: #475569; }
+  .layer { stroke: #94a3b8; stroke-width: 1.2; fill: #fff; }
+  .ocean { fill: #172b43; }
+  .grid { stroke: #334155; stroke-width: 0.5; stroke-dasharray: 2 2; }
+  .country { fill: #1e293b; stroke: #334155; stroke-width: 0.5; }
+  .cell { fill: #22d3ee; fill-opacity: 0.7; stroke: #22d3ee; stroke-width: 0.3; }
+  .border { fill: none; stroke: #94a3b8; stroke-width: 0.8; }
+  .highlight { fill: none; stroke: #22d3ee; stroke-width: 1.5; }
+  .text-bg { fill: #000; fill-opacity: 0.4; }
+  .text-label { fill: #fff; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+  .arrow { stroke: #475569; stroke-width: 1.5; fill: none; }
+</style>
+<rect width="600" height="420" rx="10" fill="#fff"/>
+<text x="300" y="35" class="heading">Map Layer Stack · Night Ops</text>
+
+<!-- Bottom Layer: Ocean + Graticule -->
+<g transform="translate(100, 320) skewX(-30)">
+  <rect width="300" height="60" class="ocean"/>
+  <path d="M0 20 H300 M0 40 H300 M100 0 V60 M200 0 V60" class="grid"/>
+</g>
+<text x="500" y="355" class="label">Ocean + Graticule</text>
+<text x="500" y="372" class="sub">Dark slate base</text>
+
+<!-- Layer 2: Country Polygons -->
+<g transform="translate(100, 260) skewX(-30)">
+  <rect width="300" height="60" rx="4" class="country"/>
+  <path d="M50 10 L80 40 L120 20 Z M180 15 L220 45 L250 10 Z" fill="#334155"/>
+</g>
+<text x="500" y="295" class="label">Country Polygons</text>
+<text x="500" y="312" class="sub">Choropleth or slate</text>
+
+<!-- Layer 3: Density Cells -->
+<g transform="translate(100, 200) skewX(-30)">
+  <rect width="300" height="60" fill="none"/>
+  <rect x="60" y="15" width="10" height="10" class="cell"/>
+  <rect x="75" y="25" width="10" height="10" class="cell" style="fill-opacity:0.9;"/>
+  <rect x="210" y="30" width="10" height="10" class="cell"/>
+</g>
+<text x="500" y="235" class="label">Density Cells</text>
+<text x="500" y="252" class="sub">Canvas squares (zIndex 420)</text>
+
+<!-- Layer 4: Borders & Coastlines -->
+<g transform="translate(100, 140) skewX(-30)">
+  <path d="M30 10 Q 150 50 270 10" class="border"/>
+</g>
+<text x="500" y="175" class="label">Borders &amp; Coastlines</text>
+<text x="500" y="192" class="sub">Pane above cells (zIndex 440)</text>
+
+<!-- Layer 5: Labels -->
+<g transform="translate(100, 80) skewX(-30)">
+  <text x="150" y="30" class="text-label" transform="skewX(30)">BRAZIL</text>
+  <text x="60" y="45" class="text-label" transform="skewX(30)">UK</text>
+</g>
+<text x="500" y="115" class="label">Land-Anchored Labels</text>
+<text x="500" y="132" class="sub">Collision-aware (zIndex 460)</text>
+
+<path d="M80 340 L80 90" class="arrow" marker-end="url(#arrow-head)"/>
+<defs>
+  <marker id="arrow-head" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M0 0 L10 5 L0 10 Z" fill="#475569"/>
+  </marker>
+</defs>
+<text x="80" y="360" class="sub" transform="rotate(-90 80 360)">STACK ORDER</text>
+
+<text x="300" y="405" class="small" style="fill:#64748b;">Lazy 1:50m atlas loads dynamically at zoom &gt;= 2.0</text>
+</svg>

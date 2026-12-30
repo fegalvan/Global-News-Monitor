@@ -40,7 +40,14 @@ If a separate owner-controlled domain is approved later, evaluate Free WAF and r
 
 References: [Cloudflare WAF](https://developers.cloudflare.com/waf/) · [Primary setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) · [Partial setup](https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/) · [Origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/) · [Docker Scout](https://docs.docker.com/guides/docker-scout/).
 
-For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs [v1.5.0](V1.5_VALIDATION.md#production-rollout).
+For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs [v1.5.1](V1.5.1_VALIDATION.md#production-rollout).
+
+## v1.5.1 image review
+
+The [v1.5.1 scans](V1.5.1_VALIDATION.md#exact-candidate-artifacts) use the same Python backend dependency freeze as v1.4.0 and rebuild the web image (`gnm-v151-web:682bc47`, Caddy `v2.11.9`, Alpine `3.24.4`).
+
+- Backend (`gnm-v151-api:e443424`): **0 critical, 0 fixable high, 0 secrets**; 53 unfixable Debian high entries matching v1.4.0 below.
+- Web (`gnm-v151-web:682bc47`): **0 critical, 0 fixable high, 0 secrets**; 1 unfixable high (`github.com/go-jose/go-jose/v3`, `CVE-2026-116587`, no v3 fix, unused) and 24 medium entries matching v1.5.0.
 
 ## v1.5.0 image review
 
