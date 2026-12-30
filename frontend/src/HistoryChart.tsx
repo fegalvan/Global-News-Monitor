@@ -15,13 +15,13 @@ export default function HistoryChart({ daily, filters, boundary }: {
       {hasDays && <div>
         <ResponsiveContainer width="100%" height={175}>
           <ComposedChart data={data} margin={{ top: 8, right: 10, bottom: 4, left: 4 }}>
-            <CartesianGrid stroke="#273647" vertical={false} />
-            <XAxis dataKey="date" minTickGap={22} tick={{ fill: '#aabdd0', fontSize: 10 }} />
-            <YAxis width={53} tick={{ fill: '#aabdd0', fontSize: 10 }} allowDecimals={false} tickFormatter={count} />
-            <Tooltip contentStyle={{ backgroundColor: '#172433', borderColor: '#40556b' }}
-              labelStyle={{ color: '#e3edf6' }} formatter={(value) => count(Number(value))} />
-            <Bar dataKey="count" name="Event records" fill="#5fa9a9" minPointSize={(value) => (value === 0 ? 2 : 0)} isAnimationActive={false} />
-            <Line dataKey="rolling_average" name="Seven-day average" stroke="#e8bc83"
+            <CartesianGrid stroke="#ccd2c7" vertical={false} />
+            <XAxis dataKey="date" minTickGap={22} tick={{ fill: '#4a615e', fontSize: 10 }} />
+            <YAxis width={53} tick={{ fill: '#4a615e', fontSize: 10 }} allowDecimals={false} tickFormatter={count} />
+            <Tooltip contentStyle={{ backgroundColor: '#fffef9', borderColor: '#899d93' }}
+              labelStyle={{ color: '#192f30' }} formatter={(value) => count(Number(value))} />
+            <Bar dataKey="count" name="Event records" fill="#075b50" minPointSize={(value) => (value === 0 ? 2 : 0)} isAnimationActive={false} />
+            <Line dataKey="rolling_average" name="Seven-day average" stroke="#bd531b"
               strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>

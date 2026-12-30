@@ -116,7 +116,7 @@ function CountryShares({ data, filters }: { data: History; filters: Filters }) {
               <td>
                 {rows.length > 1 && <span className="share-track" aria-hidden="true"><i style={{
                   left: points < 0 ? `${50 + 50 * points / max}%` : '50%',
-                  width: `${50 * Math.abs(points) / max}%`, background: points < 0 ? '#e8bc83' : 'var(--accent)',
+                  width: `${50 * Math.abs(points) / max}%`, background: points < 0 ? '#b55119' : 'var(--accent)',
                 }} /></span>}
                 {points && Math.abs(points) < .01 ? (points > 0 ? '+<0.01' : '−<0.01') : signed(points, 2)}
               </td>
@@ -133,10 +133,9 @@ function CountryShares({ data, filters }: { data: History; filters: Filters }) {
   )
 }
 
-export function HistoricalAnalysis({ filters, refresh, unavailable, placeName }: {
-  filters: Filters | null; refresh: number; unavailable: boolean; placeName: string
+export function HistoricalAnalysis({ filters, query, unavailable, placeName }: {
+  filters: Filters | null; query: ReturnType<typeof useResource<History>>; unavailable: boolean; placeName: string
 }) {
-  const query = useResource<History>(filters ? `/history?${queryParams(filters)}` : null, refresh)
   const data = query.data
   const latest = data && data.comparison_24h.absolute_change === null && latestComparableDay(data.daily)
   return (

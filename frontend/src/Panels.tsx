@@ -23,7 +23,7 @@ export function CountryChart({ analytics, country, onCountry, loading }: {
   const maximum = ranks[0]?.count || 1
   return (
     <section className="panel ranking-panel">
-      <PanelHeading title="Most reported countries" subtitle="Select a country to filter the dashboard" />
+      <PanelHeading title="Most reported countries" subtitle="Up to five countries by record count. Select one to filter." />
       {ranks.length ? (
         <ol className="country-chart">
           {ranks.map((row) => (

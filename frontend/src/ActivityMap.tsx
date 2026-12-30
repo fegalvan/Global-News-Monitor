@@ -7,6 +7,7 @@ import world from 'world-atlas/countries-110m.json'
 import { Maximize } from 'lucide-react'
 import { queryParams, type Country, type Filters, type MapData } from './api'
 import { useResource } from './useDashboard'
+import { countryBands, countryForShape } from './mapLayer'
 import { count } from './format'
 import { cellOrigin, mapPolygon } from './mapGeometry'
 import 'leaflet/dist/leaflet.css'
@@ -23,27 +24,17 @@ const boundaries: FeatureCollection<MultiPolygon, { name: string }> = {
 }
 const worldBounds = L.latLngBounds([-90, -180], [90, 180])
 const bands = [
-  { max: 1, color: '#427899', opacity: 0.55, label: '1' },
-  { max: 9, color: '#55aacc', opacity: 0.64, label: '2–9' },
-  { max: 49, color: '#69d4d1', opacity: 0.73, label: '10–49' },
-  { max: 199, color: '#adecc7', opacity: 0.83, label: '50–199' },
-  { max: Infinity, color: '#ebf9b8', opacity: 0.94, label: '200+' },
+  { max: 1, color: '#66bfbd', opacity: 0.65, label: '1' },
+  { max: 9, color: '#6bdccd', opacity: 0.82, label: '2–9' },
+  { max: 49, color: '#ffe389', opacity: 1, label: '10–49' },
+  { max: 199, color: '#ffa34b', opacity: 1, label: '50–199' },
+  { max: Infinity, color: '#ff6946', opacity: 1, label: '200+' },
 ]
-const aliases: Record<string, string> = {
-  'United States of America': 'United States',
-  'Dem. Rep. Congo': 'Democratic Republic of the Congo',
-  'Central African Rep.': 'Central African Republic',
-  'Dominican Rep.': 'Dominican Republic',
-  'S. Sudan': 'South Sudan',
-  'Eq. Guinea': 'Equatorial Guinea',
-  'Solomon Is.': 'Solomon Islands',
-  'Bosnia and Herz.': 'Bosnia and Herzegovina',
-  'Czechia': 'Czech Republic',
-}
-
 type Props = {
   filters: Filters | null
   countries: Country[]
+  totals?: Country[]
+  truncated?: boolean
   activeCountry: string
   onCountry: (code: string) => void
   pending: boolean
@@ -57,13 +48,14 @@ function tooltip(text: string) {
   return element
 }
 
-export default function ActivityMap({ filters, countries, activeCountry, onCountry, pending, geolocated, refresh }: Props) {
+export default function ActivityMap({ filters, countries, totals, truncated, activeCountry, onCountry, pending, geolocated, refresh }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const geography = useRef<L.GeoJSON | null>(null)
   const worldView = useRef(true)
   const [bounds, setBounds] = useState({ south: -90, west: -180, north: 90, east: 180 })
-  const viewport = useResource<MapData>(filters ? `/map?${queryParams(filters, bounds)}` : null, refresh)
+  const [byCountry, setByCountry] = useState(false)
+  const viewport = useResource<MapData>(filters && !byCountry ? `/map?${queryParams(filters, bounds)}` : null, refresh)
   const data = viewport.data
 
   useEffect(() => {
@@ -93,7 +85,7 @@ export default function ActivityMap({ filters, countries, activeCountry, onCount
       }, 180)
     })
     const graticule = L.layerGroup().addTo(instance)
-    const gridStyle = { color: '#263444', opacity: 0.6, weight: 1, dashArray: '2 7', interactive: false }
+    const gridStyle = { color: '#467378', opacity: 0.6, weight: 1, dashArray: '2 7', interactive: false }
     for (const lat of [-60, -30, 0, 30, 60]) L.polyline([[lat, -180], [lat, 180]], gridStyle).addTo(graticule)
     for (const lon of [-120, -60, 0, 60, 120]) L.polyline([[-85, lon], [85, lon]], gridStyle).addTo(graticule)
 
@@ -122,26 +114,28 @@ export default function ActivityMap({ filters, countries, activeCountry, onCount
     layer.eachLayer((item) => {
       const shape = item as L.Polygon & { feature: (typeof boundaries.features)[number] }
       const name = shape.feature.properties.name
-      const records = countries.filter((row) => row.country_name === (aliases[name] || name) && row.country_code)
-      const selected = records.find((row) => row.country_code === activeCountry)
-      const target = selected ?? records[0]
-      shape.setStyle({
-        color: selected ? '#6dbab3' : '#465b6c',
-        fillColor: selected ? '#315d66' : '#233445',
-        fillOpacity: 1, weight: selected ? 1.4 : 0.7,
-      })
+      const { target, value } = countryForShape(name, countries, totals)
+      const selected = target?.country_code === activeCountry
+      const fillColor = byCountry
+        ? (value ? countryBands.find(band => value <= band.max)!.color : '#305259')
+        : selected ? '#387c76' : '#305259'
+      const color = selected ? '#ffffff' : byCountry ? '#173f42' : '#648182'
+      const weight = selected ? 1.8 : 0.7
+      shape.setStyle({ color, fillColor, fillOpacity: 1, weight })
       shape.unbindTooltip()
       shape.off('click mouseover mouseout')
-      shape.getElement()?.setAttribute('aria-label', target?.country_name ?? name)
-      shape.bindTooltip(tooltip(target ? `${target.country_name} (${target.country_code}) · Click for profile` : name))
+      const label = target ? `${target.country_name} (${target.country_code})` : name
+      const total = byCountry ? value ? ` · ${count(value)} records` : ' · No mapped total' : ''
+      shape.getElement()?.setAttribute('aria-label', label + total)
+      shape.bindTooltip(tooltip(label + total + (target ? ' · Open profile' : '')))
       if (target?.country_code) {
         const code = target.country_code
         shape.on('click', () => onCountry(code))
-        shape.on('mouseover', () => shape.setStyle({ fillColor: '#365663' }))
-        shape.on('mouseout', () => shape.setStyle({ fillColor: selected ? '#315d66' : '#233445' }))
+        shape.on('mouseover', () => shape.setStyle({ color: '#ffedbd', weight: 1.8 }))
+        shape.on('mouseout', () => shape.setStyle({ color, weight }))
       }
     })
-  }, [countries, activeCountry, onCountry])
+  }, [countries, totals, byCountry, activeCountry, onCountry])
 
   useEffect(() => {
     const instance = map.current
@@ -225,27 +219,33 @@ export default function ActivityMap({ filters, countries, activeCountry, onCount
   }
   return (
     <>
+      <div className="map-layer-switch" role="group" aria-label="Map layer">
+        <button type="button" aria-pressed={!byCountry} onClick={() => setByCountry(false)}>Grid</button>
+        <button type="button" aria-pressed={byCountry} onClick={() => setByCountry(true)}>Countries</button>
+      </div>
       <div className="map-frame">
         <div className="leaflet-host" ref={container} role="region" aria-label="Interactive world map of GDELT event activity" />
-        <div className="map-controls" aria-label="Map controls">
+        <div className="map-controls" role="group" aria-label="Map controls">
           <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(1)}>+</button>
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoom(-1)}>−</button>
           <button type="button" aria-label="Reset map view" title="Reset map view" onClick={returnToWorld}><Maximize size={15} /></button>
         </div>
-        {!data?.cells.length && (
-          <div className="map-message">
-            {pending || viewport.loading ? 'Loading mapped activity…' : viewport.error || !filters
+        {(byCountry ? !totals?.length : !data?.cells.length) && (
+          <div className="map-message" role={(!byCountry && viewport.error) || !filters ? 'alert' : 'status'}>
+            {pending || (!byCountry && viewport.loading) ? 'Loading mapped activity…' : (!byCountry && viewport.error) || !filters
               ? 'Mapped activity unavailable' : 'No mapped events in this view'}
           </div>
         )}
       </div>
       <div className="map-footer">
         <div className="map-legend" aria-label="Event count legend">
-          <span>Event records per cell</span>
-          {bands.map(({ color, label }) => <span key={label}><i style={{ background: color }} />{label}</span>)}
+          <span>Records per {byCountry ? 'country' : 'cell'}</span>
+          {(byCountry ? countryBands : bands).map(({ color, label }) => <span key={label}><i style={{ background: color }} />{label}</span>)}
         </div>
+        {byCountry ? <span>Full selection, including records without coordinates. Gray indicates no mapped total.
+          {truncated && ' Only the top 250 country codes are available.'}</span> :
         <span>{data && `${count(data.viewport_events)} in view${geolocated !== undefined
-          ? ` of ${count(geolocated)} with coordinates` : ''} · ${data.cell_degrees}° grid`}</span>
+          ? ` of ${count(geolocated)} with coordinates` : ''} · ${data.cell_degrees}° grid`}</span>}
       </div>
     </>
   )

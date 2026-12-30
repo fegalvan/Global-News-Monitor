@@ -1,20 +1,24 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Activity, ChartNoAxesColumn, CircleAlert, Globe2, List, MapPin, Newspaper, Radio, RefreshCw } from 'lucide-react'
-import type { Bucket, Window } from './api'
+import { queryParams, type Bucket, type History, type Window } from './api'
 import { categoryLabel, categories, count, coverageTotals, customWindow, freshnessStatus, liveWindow, readSelection, utc } from './format'
 import { CategoryChart, CountryChart, EventFeed, PanelHeading } from './Panels'
 import { CountryOverview, HistoricalAnalysis } from './Intelligence'
+import { PhotoReports } from './PhotoReports'
+import { Insight } from './Insight'
+import { Briefing } from './Briefing'
 import { Coverage } from './Coverage'
-import { useDashboard, useFreshness } from './useDashboard'
+import { useDashboard, useFreshness, useResource } from './useDashboard'
 
 const ActivityMap = lazy(() => import('./ActivityMap'))
 const VolumeChart = lazy(() => import('./VolumeChart'))
 const screens = [
   { id: 'overview', label: 'Overview', icon: Globe2 },
+  { id: 'briefing', label: 'Headlines', icon: Radio },
   { id: 'indicators', label: 'Trends', icon: Activity },
-  { id: 'coverage', label: 'News coverage', icon: Newspaper },
-  { id: 'events', label: 'Event records', icon: List },
+  { id: 'coverage', label: 'Coverage', icon: Newspaper },
+  { id: 'events', label: 'Records', icon: List },
 ]
 
 export default function App() {
@@ -24,6 +28,7 @@ export default function App() {
   const [category, setCategory] = useState(initial.category)
   const [mode, setMode] = useState(initial.mode)
   const [custom, setCustom] = useState<Window | null>(initial.custom)
+  const [filtersOpen, setFiltersOpen] = useState(() => !globalThis.matchMedia('(max-width: 680px)').matches)
   const [customOpen, setCustomOpen] = useState(false)
   const [rangeError, setRangeError] = useState(false)
   const [refresh, setRefresh] = useState(0)
@@ -40,6 +45,7 @@ export default function App() {
   const scope = JSON.stringify([country, category, mode, mode === 'custom' ? custom : null])
   const board = useDashboard({ ...window, country, category }, bucket, scope, freshness.checked, refresh)
   const analytics = board.data?.analytics
+  const trends = useResource<History>(board.data ? `/history?${queryParams(board.data.filters)}` : null, refresh)
   const displayedWindow = board.data?.filters ?? window
   const countries = useMemo(() => board.countries.filter((row) => row.country_code).sort(
     (a, b) => Number(b.country_code === 'US') - Number(a.country_code === 'US')
@@ -160,7 +166,7 @@ export default function App() {
       <aside className="sidebar">
         <a href="#overview" className="brand">
           <div className="brand-icon"><Globe2 size={22} strokeWidth={1.8} /></div>
-          <span>Global News<br />{' '}Monitor</span>
+          <span>Global News Monitor</span>
         </a>
         <nav aria-label="Dashboard sections">
           {screens.map(({ id, label, icon: Icon }) => (
@@ -178,9 +184,9 @@ export default function App() {
       <main id="main" className="workspace" tabIndex={-1}>
         <header className="overview-header" id="overview">
           <div className="intro">
-            <h1>Global reporting activity</h1>
-            <p>Choose a country on the map to compare <a href="#indicators">reporting trends</a> and read the <a href="#coverage">original coverage</a>.</p>
-            <p className="intro-note">GDELT automatically codes news articles. One article can produce several records or mention a place in passing.</p>
+            <h1>{countryName || 'World'} <em>briefing</em></h1>
+            <p>Select a country to explore its <a href="#briefing">headlines</a> and <a href="#indicators">reporting trends</a>.</p>
+            <p className="intro-note">GDELT codes news automatically. One article can produce many records, even for a passing mention.</p>
           </div>
           <div className="feed-status">
             <div className="feed-status-heading">
@@ -195,7 +201,9 @@ export default function App() {
           </div>
         </header>
 
-        <section className="filters-panel" aria-label="Dashboard filters">
+        <details className="filters-panel" open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
+          <summary>Filters · {countryName || 'Worldwide'} · {category ? categoryLabel(category) : 'All categories'}
+            {' · '}{mode === 'custom' ? 'Custom UTC' : mode === '7' ? '7 days' : '24 hours'}</summary>
           <div className="filter-grid">
             <label>Country<select aria-label="Country" value={country} onChange={(event) => setCountry(event.target.value)}>
               <option value="">All countries</option>
@@ -232,7 +240,7 @@ export default function App() {
               {rangeError && <span className="range-error" role="alert">Choose an end after the start and a range of at most 30 days.</span>}
             </form>
           )}
-        </section>
+        </details>
 
         <div className="window-line">
           <span>Showing {utc(displayedWindow.start)} to {utc(displayedWindow.end)}</span>
@@ -257,6 +265,22 @@ export default function App() {
           </div>
         )}
 
+        {country && <CountryOverview name={countryName} filters={board.data?.filters ?? null}
+          analytics={analytics} refresh={refresh} unavailable={board.error && !board.data} />}
+
+        <div className="overview-grid">
+          <section className="panel map-panel">
+            <PanelHeading title="Reporting map" subtitle="Select a country to explore. Counts measure coverage, not severity." />
+            <Suspense fallback={<div className="map-frame map-fallback">Loading world map…</div>}>
+              <ActivityMap filters={board.data?.filters ?? null} countries={board.countries} activeCountry={country}
+                totals={analytics?.country_counts} truncated={analytics?.country_counts_truncated}
+                onCountry={openCountry} pending={board.loading} geolocated={analytics?.summary.geolocated_events} refresh={refresh} />
+            </Suspense>
+          </section>
+          <Briefing unavailable={board.error && !board.data} filters={board.data?.filters ?? null} placeName={countryName || 'Worldwide'} refresh={refresh} />
+        </div>
+
+        {trends.data && board.data && <Insight data={trends.data} filters={board.data.filters} week={mode === '7'} />}
         <section className="metrics" aria-label="Selected activity summary">
           {metrics.map(({ label, value, detail, icon: Icon }) => (
             <div className="metric" key={label}>
@@ -267,29 +291,19 @@ export default function App() {
           ))}
         </section>
 
-        {country && <CountryOverview name={countryName} filters={board.data?.filters ?? null}
-          analytics={analytics} refresh={refresh} unavailable={board.error && !board.data} />}
+        <PhotoReports />
 
-        <div className="overview-grid">
-          <section className="panel map-panel">
-            <PanelHeading title="Where events are reported" subtitle="Brighter cells show more records. Zoom for detail or select a country to explore." />
-            <Suspense fallback={<div className="map-frame map-fallback">Loading world map…</div>}>
-              <ActivityMap filters={board.data?.filters ?? null} countries={board.countries} activeCountry={country}
-                onCountry={openCountry} pending={board.loading} geolocated={analytics?.summary.geolocated_events} refresh={refresh} />
-            </Suspense>
-          </section>
-          <div className="overview-side">
+        <div className="overview-side">
             <Suspense fallback={<section className="panel volume-panel"><PanelHeading title="Reporting over time" />
               <p className="panel-empty">Loading activity chart…</p></section>}>
               <VolumeChart analytics={analytics} window={displayedWindow} bucket={board.data?.bucket ?? bucket} loading={board.loading} />
             </Suspense>
             <CountryChart analytics={analytics} country={country} onCountry={toggleCountry} loading={board.loading} />
-          </div>
         </div>
 
         <div className="analysis-grid">
           <CategoryChart analytics={analytics} category={category} onCategory={toggleCategory} loading={board.loading} />
-          <HistoricalAnalysis filters={board.data?.filters ?? null} refresh={refresh}
+          <HistoricalAnalysis filters={board.data?.filters ?? null} query={trends}
             unavailable={board.error && !board.data} placeName={countryName || 'Worldwide'} />
         </div>
         <Coverage filters={board.data?.filters ?? null} placeName={countryName || 'Worldwide'} scope={scope} refresh={refresh}
