@@ -34,13 +34,20 @@ I learned that a vulnerability scanner can report a problem in a library even wh
 
 A web application firewall (WAF) can filter incoming web requests before they reach Caddy. Cloudflare can help with malicious requests, bots, DDoS protection and rate limiting. It cannot patch vulnerable Debian libraries, replace Caddy dependencies or update the local PostgreSQL image. These are separate kinds of security work.
 
-GNM uses an Azure-generated `cloudapp.azure.com` hostname. The project controls its Azure label, while Azure manages the parent DNS zone. Cloudflare Free's full setup needs control of a domain and its nameservers. Partial CNAME setup requires a Business or Enterprise plan and control of the relevant DNS records. I would keep Azure and Caddy for v1.3 and reconsider Cloudflare if the project has a domain it controls or if traffic shows recurring abuse worth addressing. [Current Cloudflare review](V1.3_CLOUDFLARE_REVIEW.md)
+GNM uses an Azure-generated `cloudapp.azure.com` hostname. The project controls its Azure label, while Azure manages the parent DNS zone. Cloudflare Free's full setup needs control of a domain and its nameservers. Partial CNAME setup requires a Business or Enterprise plan and control of the relevant DNS records. I kept Azure and Caddy and would reconsider Cloudflare if the project has a domain it controls or if traffic shows recurring abuse worth addressing. [Current Cloudflare review](V1.3_CLOUDFLARE_REVIEW.md)
 
 If a separate owner-controlled domain is approved later, evaluate Free WAF and rate-limit options and origin access restrictions so clients cannot simply bypass the proxy. Verify TLS, DNS, direct-origin access, API and browser behavior, and cost before changes. No Cloudflare service, DNS change, paid resource or origin reconfiguration has been approved or enabled as part of the rehearsal.
 
 References: [Cloudflare WAF](https://developers.cloudflare.com/waf/) · [Primary setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) · [Partial setup](https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/) · [Origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/) · [Docker Scout](https://docs.docker.com/guides/docker-scout/).
 
-For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs [v1.4.0](V1.4_VALIDATION.md#production-rollout).
+For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs [v1.5.0](V1.5_VALIDATION.md#production-rollout).
+
+## v1.5.0 image review
+
+The [v1.5.0 scans](V1.5_VALIDATION.md#production-rollout) use the same Python backend dependency freeze as v1.4.0 and rebuild the web image (`gnm-v150-web:f702fcb`, Caddy `v2.11.9`, `x/net v0.64.0`, `klauspost/compress v1.20.2`, Alpine `3.24.4`).
+
+- Backend (`gnm-v150-api:d72b52a`): **0 critical, 0 fixable high, 0 secrets**; 53 unfixable Debian high entries matching v1.4.0 below.
+- Web (`gnm-v150-web:f702fcb`): **0 critical, 0 fixable high, 0 secrets**; 1 unfixable high (`github.com/go-jose/go-jose/v3`, `CVE-2026-116587`, no v3 fix, unused) and 24 medium entries (including 19 newly flagged OpenTelemetry OTLP exporter rows from the refreshed Trivy DB — `CVE-2026-162186`, `CVE-2026-162188`, `CVE-2026-162195` alongside the 3 existing `CVE-2026-128085` rows; GNM's Caddyfile configures no tracing or OTLP export pipeline).
 
 ## v1.4.0 image review
 

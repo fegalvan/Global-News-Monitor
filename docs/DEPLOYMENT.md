@@ -666,3 +666,13 @@ There is no schema change from v1.3. Keep revision `0016_country_profile`, both 
 3. Rescan the [saved candidate archives](V1.4_VALIDATION.md#exact-candidate-artifacts). Verify SHA-256 before and after transfer. Load with Docker, verify the AMD64 manifests and tag for the existing project (`global-news-monitor-backend` and `app-web`). Use the existing production Compose files and protected environment under project `app`. Keep the `enrichment` profile enabled. Use `up -d --no-build --pull never api web scheduler article_enrichment` after workers finish their current jobs. Avoid overlapping collectors. A rebuild requires a new identity check, scan and rehearsal.
 4. Verify running manifests, HTTPS, health, OpenAPI 1.4.0, the fixed weekly comparison, chart and links, database counts and permissions. Check enrichment and at least two consecutive scheduled Events exports with advancing checkpoints and consistent rollups.
 5. If checks fail, stop candidate workers, restore the saved v1.3 tags and configuration and restart the previous services with the same no-build and no-pull flags. Repeat checks against 1.3.0. Preserve new rows. A database restore requires a separate recovery decision and reconciliation of later exports.
+
+## v1.5.0 cutover and rollback
+
+There is no schema change from v1.4.0. Keep revision `0016_country_profile`, both workers, the existing roles, retention settings, hardened overlay, and Caddy certificate volumes.
+
+1. Preserve the verified v1.4.0 images (`global-news-monitor-backend` and `app-web`) under rollback tags and save the Compose source and protected configuration. Confirm disk room for both image sets before loading.
+2. Verify transfer SHA-256 checksums for the [exact v1.5.0 archives](V1.5_VALIDATION.md#exact-candidate-artifacts-and-security-scans), load with Docker, verify Linux AMD64 manifests, and tag for project `app`.
+3. Update `api` first with `up -d --no-build --pull never api`, verify `/api/health`, `/api/health/ready`, and OpenAPI `1.5.0`, then update `web`. Drain and replace `scheduler` and `article_enrichment` between passes so no collectors overlap, verifying all four containers run the approved image IDs.
+4. Confirm HTTPS, CSP/HSTS/`no-store` headers, bundled photos and assets, `/api/briefing` vs `/api/coverage` parity, `/history` fixed weekly baseline, and at least two consecutive automatic Events exports plus passing enrichment passes.
+5. If checks fail, revert `web` first if the issue is UI-only, or stop candidate workers and restore the saved v1.4.0 image tags and configuration with `--no-build --pull never`, keeping `0016` and all newly ingested rows intact.

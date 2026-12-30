@@ -1119,6 +1119,108 @@ def test_coverage_pages_keep_sample_counts_and_cap_browsing(dashboard_client, pg
     assert dashboard_client.get("/coverage", params={**filters, "page": 7}).status_code == 422
 
 
+def test_briefing_coverage_returns_latest_titled_urls_and_keeps_slice_counts(pg_connection, monkeypatch):
+    from src.ingestion.coverage_queries import fetch_source_coverage
+    from src.ingestion.dashboard_queries import EventFilters
+
+    run_id = uuid4()
+    insert_ingestion_run(pg_connection, run_id=run_id, trigger_mode="manual", status="started")
+    base = _build_event(run_id, "unused")
+    start = datetime(2026, 3, 15, tzinfo=timezone.utc)
+    window = EventFilters(start, start + timedelta(hours=6), None, None)
+    brief_urls = [f"https://example.com/brief/{index}" for index in range(241)]
+    untitled_urls = [f"https://example.com/untitled/{index}" for index in range(10)]
+    rows = [
+        dict(base, dedupe_key=f"briefing-{index}", event_time_utc=start + timedelta(seconds=index * 60),
+             raw_payload={"EventCode": "190", "SOURCEURL": url})
+        for index, url in enumerate(brief_urls)
+    ]
+    # A second, older, differently categorized record for the newest exact URL.
+    rows.append(dict(base, dedupe_key="briefing-politics-record", primary_category="politics", event_code="044",
+                     event_time_utc=start + timedelta(seconds=240 * 60 - 30),
+                     raw_payload={"EventCode": "044", "SOURCEURL": brief_urls[240]}))
+    # Untitled URLs interleave in time, including newer than the oldest titled URL.
+    rows.extend(
+        dict(base, dedupe_key=f"briefing-untitled-{index}", event_time_utc=start + timedelta(seconds=5 + index * 10),
+             raw_payload={"EventCode": "190", "SOURCEURL": url})
+        for index, url in enumerate(untitled_urls)
+    )
+    rows.append(dict(base, dedupe_key="briefing-ca-untitled", action_geo_country_code="CA", country_name="Canada",
+                     action_geo_lat=Decimal("45.4215"), action_geo_long=Decimal("-75.6972"),
+                     event_time_utc=start + timedelta(seconds=30),
+                     raw_payload={"EventCode": "190", "SOURCEURL": "https://ca.example/untitled"}))
+    insert_raw_and_normalized_batch(pg_connection, rows)
+    pg_connection.execute(
+        """
+        INSERT INTO article_metadata (url_key, url, title, language, metadata_slot, event_export)
+        SELECT md5(url), url, 'Briefing headline', 'eng', %s, %s FROM unnest(%s::text[]) url
+        """,
+        (start, start, brief_urls),
+    )
+
+    summary = fetch_source_coverage(pg_connection, window, None, briefing=True)
+    # Whole-slice counts stay untouched: untitled URLs still count there.
+    assert (summary["inspected_records"], summary["linked_records"], summary["unique_urls"],
+            summary["source_urls"], summary["titled_urls"]) == (253, 253, 252, 252, 241)
+    assert (summary["truncated"], summary["search_matches"]) == (False, None)
+    assert summary["domains"][0] == {"domain": "example.com", "articles": 251, "records": 252}
+
+    # Articles carry only the newest 240 titled exact URLs, newest first, so the
+    # oldest titled URL leaves the page even though untitled URLs are newer.
+    expected_urls = [brief_urls[index] for index in range(240, 0, -1)]
+    assert [article["url"] for article in summary["articles"]] == expected_urls
+    assert all(article["title"] == "Briefing headline" and article["title_source"] == "gdelt_gkg"
+               and article["language"] == "eng" for article in summary["articles"])
+    assert summary["has_more"] is True
+    newest, oldest_shown = summary["articles"][0], summary["articles"][-1]
+    assert (newest["url"], newest["record_count"], newest["category"]) == (brief_urls[240], 2, "conflict")
+    assert datetime.fromisoformat(newest["latest_record_time"]) == start + timedelta(seconds=240 * 60)
+    assert oldest_shown["url"] == brief_urls[1]
+
+    # A non-briefing call keeps the existing page and pool semantics over the same counts.
+    paged = fetch_source_coverage(pg_connection, window, None)
+    counts = ("inspected_records", "linked_records", "unique_urls", "source_urls", "titled_urls", "truncated")
+    assert {key: paged[key] for key in counts} == {key: summary[key] for key in counts}
+    assert len(paged["articles"]) == 12 and [a["url"] for a in paged["articles"]] == expected_urls[:12]
+    assert paged["has_more"] is True
+
+    # Filters narrow the inspected slice before briefing selection; the duplicate
+    # record then stands alone with its own category and timestamp.
+    politics = fetch_source_coverage(pg_connection, EventFilters(start, start + timedelta(hours=6), None, "politics"),
+                                     None, briefing=True)
+    assert (politics["inspected_records"], politics["unique_urls"], politics["titled_urls"]) == (1, 1, 1)
+    politics_article, = politics["articles"]
+    assert (politics_article["url"], politics_article["record_count"], politics_article["category"]) == (
+        brief_urls[240], 1, "politics")
+    assert datetime.fromisoformat(politics_article["latest_record_time"]) == start + timedelta(seconds=240 * 60 - 30)
+    assert politics["has_more"] is False
+
+    # A country whose only URL has no title yields an empty briefing, not untitled articles.
+    untitled_only = fetch_source_coverage(pg_connection, EventFilters(start, start + timedelta(hours=6), "CA", None),
+                                          None, briefing=True)
+    assert (untitled_only["inspected_records"], untitled_only["unique_urls"],
+            untitled_only["titled_urls"]) == (1, 1, 0)
+    assert untitled_only["articles"] == [] and untitled_only["has_more"] is False
+
+    # With exactly 240 titled URLs in scope, the full titled set is returned and
+    # untitled extras no longer claim more headlines.
+    pg_connection.execute("DELETE FROM article_metadata WHERE url = %s", (brief_urls[1],))
+    exact = fetch_source_coverage(pg_connection, window, None, briefing=True)
+    assert (exact["inspected_records"], exact["unique_urls"], exact["titled_urls"]) == (253, 252, 240)
+    assert exact["has_more"] is False
+    assert [article["url"] for article in exact["articles"]] == (
+        [brief_urls[index] for index in range(240, 1, -1)] + [brief_urls[0]])
+
+    # Briefing still respects the shared record slice, including the truncation flag.
+    monkeypatch.setattr("src.ingestion.coverage_queries.RECORD_LIMIT", 20)
+    sliced = fetch_source_coverage(pg_connection, window, None, briefing=True)
+    assert (sliced["inspected_records"], sliced["truncated"]) == (20, True)
+    assert (sliced["unique_urls"], sliced["titled_urls"], sliced["linked_records"]) == (19, 19, 20)
+    assert [article["url"] for article in sliced["articles"]] == [
+        brief_urls[index] for index in range(240, 221, -1)]
+    assert sliced["has_more"] is False
+
+
 def test_archived_rule_boundary_preserves_world_totals_but_withholds_category_changes(dashboard_client, pg_connection):
     end = datetime(2026, 3, 15, tzinfo=timezone.utc)
     cutoff = end - timedelta(days=1)

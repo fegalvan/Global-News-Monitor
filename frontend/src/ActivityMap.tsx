@@ -7,6 +7,7 @@ import world from 'world-atlas/countries-110m.json'
 import { Maximize } from 'lucide-react'
 import { queryParams, type Country, type Filters, type MapData } from './api'
 import { useResource } from './useDashboard'
+import { countryBands, countryForShape } from './mapLayer'
 import { count } from './format'
 import { cellOrigin, mapPolygon } from './mapGeometry'
 import 'leaflet/dist/leaflet.css'
@@ -22,28 +23,26 @@ const boundaries: FeatureCollection<MultiPolygon, { name: string }> = {
   }),
 }
 const worldBounds = L.latLngBounds([-90, -180], [90, 180])
-const bands = [
-  { max: 1, color: '#427899', opacity: 0.55, label: '1' },
-  { max: 9, color: '#55aacc', opacity: 0.64, label: '2–9' },
-  { max: 49, color: '#69d4d1', opacity: 0.73, label: '10–49' },
-  { max: 199, color: '#adecc7', opacity: 0.83, label: '50–199' },
-  { max: Infinity, color: '#ebf9b8', opacity: 0.94, label: '200+' },
+const regions: { id: string; label: string; bounds: L.LatLngBoundsExpression }[] = [
+  { id: 'global', label: 'Global', bounds: [[-90, -180], [90, 180]] },
+  { id: 'americas', label: 'Americas', bounds: [[-56, -135], [70, -32]] },
+  { id: 'europe', label: 'Europe', bounds: [[35, -12], [71, 42]] },
+  { id: 'mena', label: 'MENA', bounds: [[12, -18], [43, 62]] },
+  { id: 'asia', label: 'Asia-Pac', bounds: [[-46, 60], [60, 178]] },
+  { id: 'africa', label: 'Africa', bounds: [[-36, -20], [37, 52]] },
 ]
-const aliases: Record<string, string> = {
-  'United States of America': 'United States',
-  'Dem. Rep. Congo': 'Democratic Republic of the Congo',
-  'Central African Rep.': 'Central African Republic',
-  'Dominican Rep.': 'Dominican Republic',
-  'S. Sudan': 'South Sudan',
-  'Eq. Guinea': 'Equatorial Guinea',
-  'Solomon Is.': 'Solomon Islands',
-  'Bosnia and Herz.': 'Bosnia and Herzegovina',
-  'Czechia': 'Czech Republic',
-}
-
+const bands = [
+  { max: 1, color: '#3a89a8', opacity: 1, label: '1' },
+  { max: 9, color: '#4cc4de', opacity: 1, label: '2–9' },
+  { max: 49, color: '#f0c45e', opacity: 1, label: '10–49' },
+  { max: 199, color: '#ef9a4e', opacity: 1, label: '50–199' },
+  { max: Infinity, color: '#c9382f', opacity: 1, label: '200+' },
+]
 type Props = {
   filters: Filters | null
   countries: Country[]
+  totals?: Country[]
+  truncated?: boolean
   activeCountry: string
   onCountry: (code: string) => void
   pending: boolean
@@ -57,13 +56,15 @@ function tooltip(text: string) {
   return element
 }
 
-export default function ActivityMap({ filters, countries, activeCountry, onCountry, pending, geolocated, refresh }: Props) {
+export default function ActivityMap({ filters, countries, totals, truncated, activeCountry, onCountry, pending, geolocated, refresh }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const geography = useRef<L.GeoJSON | null>(null)
   const worldView = useRef(true)
   const [bounds, setBounds] = useState({ south: -90, west: -180, north: 90, east: 180 })
-  const viewport = useResource<MapData>(filters ? `/map?${queryParams(filters, bounds)}` : null, refresh)
+  const [byCountry, setByCountry] = useState(false)
+  const [region, setRegion] = useState('global')
+  const viewport = useResource<MapData>(filters && !byCountry ? `/map?${queryParams(filters, bounds)}` : null, refresh)
   const data = viewport.data
 
   useEffect(() => {
@@ -93,7 +94,7 @@ export default function ActivityMap({ filters, countries, activeCountry, onCount
       }, 180)
     })
     const graticule = L.layerGroup().addTo(instance)
-    const gridStyle = { color: '#263444', opacity: 0.6, weight: 1, dashArray: '2 7', interactive: false }
+    const gridStyle = { color: '#24384c', opacity: 0.82, weight: 1, dashArray: '2 6', interactive: false }
     for (const lat of [-60, -30, 0, 30, 60]) L.polyline([[lat, -180], [lat, 180]], gridStyle).addTo(graticule)
     for (const lon of [-120, -60, 0, 60, 120]) L.polyline([[-85, lon], [85, lon]], gridStyle).addTo(graticule)
 
@@ -122,26 +123,28 @@ export default function ActivityMap({ filters, countries, activeCountry, onCount
     layer.eachLayer((item) => {
       const shape = item as L.Polygon & { feature: (typeof boundaries.features)[number] }
       const name = shape.feature.properties.name
-      const records = countries.filter((row) => row.country_name === (aliases[name] || name) && row.country_code)
-      const selected = records.find((row) => row.country_code === activeCountry)
-      const target = selected ?? records[0]
-      shape.setStyle({
-        color: selected ? '#6dbab3' : '#465b6c',
-        fillColor: selected ? '#315d66' : '#233445',
-        fillOpacity: 1, weight: selected ? 1.4 : 0.7,
-      })
+      const { target, value } = countryForShape(name, countries, totals)
+      const selected = target?.country_code === activeCountry
+      const fillColor = byCountry
+        ? (value ? countryBands.find(band => value <= band.max)!.color : '#1c2d3d')
+        : selected ? '#235a72' : '#1c2d3d'
+      const color = selected ? '#48c0d8' : byCountry ? '#0c151f' : '#3a556e'
+      const weight = selected ? 1.8 : 0.7
+      shape.setStyle({ color, fillColor, fillOpacity: 1, weight })
       shape.unbindTooltip()
       shape.off('click mouseover mouseout')
-      shape.getElement()?.setAttribute('aria-label', target?.country_name ?? name)
-      shape.bindTooltip(tooltip(target ? `${target.country_name} (${target.country_code}) · Click for profile` : name))
+      const label = target ? `${target.country_name} (${target.country_code})` : name
+      const total = byCountry ? value ? ` · ${count(value)} records` : ' · No mapped total' : ''
+      shape.getElement()?.setAttribute('aria-label', label + total)
+      shape.bindTooltip(tooltip(label + total + (target ? ' · Open profile' : '')))
       if (target?.country_code) {
         const code = target.country_code
         shape.on('click', () => onCountry(code))
-        shape.on('mouseover', () => shape.setStyle({ fillColor: '#365663' }))
-        shape.on('mouseout', () => shape.setStyle({ fillColor: selected ? '#315d66' : '#233445' }))
+        shape.on('mouseover', () => shape.setStyle({ color: '#7ad6ea', weight: 1.6 }))
+        shape.on('mouseout', () => shape.setStyle({ color, weight }))
       }
     })
-  }, [countries, activeCountry, onCountry])
+  }, [countries, totals, byCountry, activeCountry, onCountry])
 
   useEffect(() => {
     const instance = map.current
@@ -215,7 +218,19 @@ export default function ActivityMap({ filters, countries, activeCountry, onCount
 
   function returnToWorld() {
     worldView.current = true
+    setRegion('global')
     map.current?.fitBounds(worldBounds, { padding: [12, 10], animate: false })
+  }
+
+  function focusRegion(id: string, targetBounds: L.LatLngBoundsExpression) {
+    setRegion(id)
+    if (id === 'global') {
+      worldView.current = true
+      map.current?.fitBounds(worldBounds, { padding: [12, 10], animate: false })
+      return
+    }
+    worldView.current = false
+    map.current?.fitBounds(targetBounds, { padding: [10, 10], animate: false })
   }
 
   function zoom(direction: 1 | -1) {
@@ -225,27 +240,41 @@ export default function ActivityMap({ filters, countries, activeCountry, onCount
   }
   return (
     <>
+      <div className="map-toolbar">
+        <div className="region-switch" role="group" aria-label="Focus map region">
+          {regions.map(({ id, label, bounds: targetBounds }) => (
+            <button type="button" key={id} aria-pressed={region === id}
+              onClick={() => focusRegion(id, targetBounds)}>{label}</button>
+          ))}
+        </div>
+        <div className="map-layer-switch" role="group" aria-label="Map layer">
+          <button type="button" aria-pressed={!byCountry} onClick={() => setByCountry(false)}>Grid</button>
+          <button type="button" aria-pressed={byCountry} onClick={() => setByCountry(true)}>Countries</button>
+        </div>
+      </div>
       <div className="map-frame">
         <div className="leaflet-host" ref={container} role="region" aria-label="Interactive world map of GDELT event activity" />
-        <div className="map-controls" aria-label="Map controls">
+        <div className="map-controls" role="group" aria-label="Map controls">
           <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoom(1)}>+</button>
           <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoom(-1)}>−</button>
           <button type="button" aria-label="Reset map view" title="Reset map view" onClick={returnToWorld}><Maximize size={15} /></button>
         </div>
-        {!data?.cells.length && (
-          <div className="map-message">
-            {pending || viewport.loading ? 'Loading mapped activity…' : viewport.error || !filters
+        {(byCountry ? !totals?.length : !data?.cells.length) && (
+          <div className="map-message" role={(!byCountry && viewport.error) || !filters ? 'alert' : 'status'}>
+            {pending || (!byCountry && viewport.loading) ? 'Loading mapped activity…' : (!byCountry && viewport.error) || !filters
               ? 'Mapped activity unavailable' : 'No mapped events in this view'}
           </div>
         )}
       </div>
       <div className="map-footer">
         <div className="map-legend" aria-label="Event count legend">
-          <span>Event records per cell</span>
-          {bands.map(({ color, label }) => <span key={label}><i style={{ background: color }} />{label}</span>)}
+          <span>Records per {byCountry ? 'country' : 'cell'}</span>
+          {(byCountry ? countryBands : bands).map(({ color, label }) => <span key={label}><i style={{ background: color }} />{label}</span>)}
         </div>
+        {byCountry ? <span>Full selection, including records without coordinates. Gray indicates no mapped total.
+          {truncated && ' Only the top 250 country codes are available.'}</span> :
         <span>{data && `${count(data.viewport_events)} in view${geolocated !== undefined
-          ? ` of ${count(geolocated)} with coordinates` : ''} · ${data.cell_degrees}° grid`}</span>
+          ? ` of ${count(geolocated)} with coordinates` : ''} · ${data.cell_degrees}° grid`}</span>}
       </div>
     </>
   )

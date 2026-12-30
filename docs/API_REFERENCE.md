@@ -1,6 +1,6 @@
 # Global News Monitor API
 
-**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.4.0`. See [what changed in v1.4](#v14-additions) for the new response fields. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.0`: it adds a [headline sample](#headline-sample) (`GET /briefing`) and preserves [the v1.4 response fields](#v14-additions). See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
 
 The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
@@ -37,6 +37,7 @@ classification labels and source links as references to the reporting used by GD
 | `GET /countries` | None | Static catalogue of FIPS event geography codes |
 | `GET /country-profile` | Shared filters with a required mapped `country`, `include_sources=false` to skip domain counts | Leading location names and, by default, source domains by record count |
 | `GET /history` | Shared country and category filters and selected end | Coverage, matched comparisons, category changes, daily trend, and anomaly status |
+| `GET /briefing` | Shared time, `country`, and `category` filters (`domain`, `order`, `page`, `q` ignored) | Up to 240 titled URLs in descending order of latest record time |
 | `GET /coverage` | Shared filters, optional source `domain`, `order=recent` (default) or `varied`, v1.3 optional `q` and `page` | Counts, up to eight leading domains, and up to 12 original links per page |
 | `GET /health/monitor` | None | Scheduler heartbeat, freshness, and overdue export slots |
 | `GET /freshness` | `max_age_minutes` (1–1440, default 60) | Source, ingestion, and event timestamps plus a status |
@@ -149,7 +150,7 @@ threshold, and `healthy` otherwise. Freshness reports these states with HTTP 200
 when the database can be queried. The existing readiness route continues to
 use ingestion completion age and returns HTTP 503 when it is unready.
 
-**News coverage.** `inspected_records` counts the latest 20,000 retained
+**Coverage (`/coverage`).** `inspected_records` counts the latest 20,000 retained
 records matching the filters at most, ordered by time and then event ID.
 `truncated` indicates that another matching record exists, and
 `earliest_inspected` gives the record time of the oldest inspected row.
@@ -163,6 +164,17 @@ applies source diversity and record detail to the newest 72 candidate URLs.
 A `domain` narrows the link list and uses recent order. Totals and domain
 counts describe the same inspected sample for either order. Historic links
 only exist where the 17-day event detail is retained.
+
+### Headline sample
+
+`GET /briefing?start=2026-12-28T00:00:00Z&end=2026-12-29T00:00:00Z` accepts the same time, `country` and `category` filters as `/analytics`. The general time limits and validation rules apply. Omit `domain`, `order`, `page` and `q`. They have no effect here. Use `/coverage` to page through or search original links.
+
+The JSON shape matches `/coverage`. The following distinctions matter.
+
+- `inspected_records`, `linked_records`, `earliest_inspected`, `truncated`, `unique_urls`, `source_urls`, `titled_urls` and `domains` describe the full inspected slice of up to 20,000 matching records. `source_urls` equals `unique_urls` here. `search_matches` is null.
+- `articles` contains the newest 240 distinct trimmed URLs with a title, or fewer if unavailable. Each URL is represented by its latest matching event, ordered by `event_time_utc` then `event_id`, both descending. The article fields have the same meaning as on `/coverage`. The latest stored GKG title can change after the record arrived.
+- `has_more` is true if more than 240 titled URLs qualified. It can be true when `truncated` is false. A successful response with an empty array can have records, links or both. A failed database request returns HTTP 503.
+- The browser checks links before display. It uses only the usable headline sample for [matching and source concentration](TECHNICAL_WALKTHROUGH.md#reading-the-headlines-together).
 
 ### v1.4 additions
 

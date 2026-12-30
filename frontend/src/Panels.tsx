@@ -3,10 +3,10 @@ import { ExternalLink } from 'lucide-react'
 import type { Analytics, EventPage } from './api'
 import { categoryLabel, categoryColors, count, precisionLabels, sourceLink, utc } from './format'
 
-export function PanelHeading({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
+export function PanelHeading({ title, subtitle, tag, children }: { title: string; subtitle?: string; tag?: string; children?: ReactNode }) {
   return (
     <div className="panel-heading">
-      <div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
+      <div>{tag && <span className="panel-tag">{tag}</span>}<h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>
       {children}
     </div>
   )
@@ -23,7 +23,7 @@ export function CountryChart({ analytics, country, onCountry, loading }: {
   const maximum = ranks[0]?.count || 1
   return (
     <section className="panel ranking-panel">
-      <PanelHeading title="Most reported countries" subtitle="Select a country to filter the dashboard" />
+      <PanelHeading title="Top Countries" tag="Complete selection" subtitle="Up to five countries by record count. Select to filter." />
       {ranks.length ? (
         <ol className="country-chart">
           {ranks.map((row) => (
@@ -51,7 +51,7 @@ export function CategoryChart({ analytics, category, onCategory, loading }: {
   const total = analytics?.summary.total_events || 1
   return (
     <section className="panel category-panel">
-      <PanelHeading title="What was reported" subtitle="Share of event records by category. Select one to explore." />
+      <PanelHeading title="Category Breakdown" tag="Share of records" subtitle="Select a category to filter the monitor." />
       {rows.length ? (
         <>
           <div className="category-strip" aria-hidden="true">
@@ -80,7 +80,7 @@ export function EventFeed({ page, loading, loadingPage, pageError, loadMore }: {
 }) {
   return (
     <section className="panel events-panel" id="events" tabIndex={-1}>
-      <PanelHeading title="Event records" subtitle="Individual GDELT entries, newest first. Several entries can link to the same article.">
+      <PanelHeading title="Event Records" tag="Raw GDELT records" subtitle="Individual entries, newest first. Several entries can link to the same article.">
         {page && <span className="panel-meta">{count(page.rows.length)} loaded</span>}
       </PanelHeading>
       {page?.rows.length ? (

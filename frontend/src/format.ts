@@ -10,8 +10,8 @@ const numberFormat = new Intl.NumberFormat('en-US')
 
 export const categories = ['conflict', 'crisis', 'cyber', 'diplomacy', 'economics', 'politics', 'protest']
 export const categoryColors: Record<string, string> = {
-  conflict: '#df8a83', crisis: '#daa66c', cyber: '#b49adc', diplomacy: '#62cbb7',
-  economics: '#83aef0', politics: '#b0bdcf', protest: '#d5bf73',
+  conflict: '#e06c65', crisis: '#e5a94c', cyber: '#a78bfa', diplomacy: '#48c0d8',
+  economics: '#60a5fa', politics: '#b98ecf', protest: '#9fc26b',
 }
 export function categoryLabel(category: string) {
   if (category === 'diplomacy') return 'Statements & diplomacy'

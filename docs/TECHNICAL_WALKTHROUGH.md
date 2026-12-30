@@ -1,6 +1,6 @@
 # Global News Monitor technical walkthrough
 
-I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.4.0](V1.4_VALIDATION.md#production-rollout). I’ve kept the [v1.3 measurements](V1.3_PRODUCTION_VALIDATION.md) with the release where I measured them.
+I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.5.0](V1.5_VALIDATION.md#production-rollout). I’ve kept the [v1.3 measurements](V1.3_PRODUCTION_VALIDATION.md) with the release where I measured them.
 
 ## From an export to a dashboard row
 
@@ -197,16 +197,20 @@ address bar so a reload or shared link restores the same selection.
 analytics and the first page together, aborts obsolete
 requests, and resets the event cursor when selections change. On a failed
 refresh it retains the last successful result for the same selection and
-shows an error message. History, map, profile, and news coverage have
-independent loading and error states. The coverage request starts when
-someone scrolls to it or follows its dashboard link.
+shows an error message. History, map, profile, briefing headlines, and coverage have
+independent loading and error states. The initial page loads `/briefing`
+beside the map; the `/coverage` request starts when someone scrolls to it
+or follows its dashboard link.
 
 [`ActivityMap.tsx`](../frontend/src/ActivityMap.tsx) renders bundled Natural
-Earth boundaries in Leaflet and draws occupied cells on one canvas. The
-canvas sits above the geography and leaves pointer clicks available to
-the country boundaries. A coordinate-based lookup supplies the cell tooltip.
-Five fixed count bands use progressively brighter colors so the same count
-looks consistent across time windows and viewport sizes. Country
+Earth boundaries in Leaflet and draws occupied cells on one canvas in
+**Grid** mode, or fills country polygons from active filtered `/analytics`
+totals in **Countries** mode. The canvas sits above the geography and leaves
+pointer clicks available to the country boundaries. A coordinate-based lookup
+supplies the cell tooltip. Five fixed count bands use progressively brighter
+colors so the same count looks consistent across time windows and viewport
+sizes; unmatched or duplicated catalogue labels stay gray. Region quick-focus
+controls pan the map client-side without extra API calls. Country
 clicks resolve to a GDELT code only where the boundary name can be matched.
 [`mapGeometry.ts`](../frontend/src/mapGeometry.ts) unwraps polygons at the
 antimeridian to avoid lines across the entire map. The chart component uses
@@ -566,7 +570,7 @@ flowchart LR
     A --> B[Dashboard cards]
 ```
 
-![Shared v1.3 and v1.4 deployment with a separate headline worker](architecture-v13.svg)
+![Shared v1.3 through v1.5 deployment with a separate headline worker](architecture-v13.svg)
 
 The headline worker runs from the same backend image as the API and scheduler. It can be stopped without taking down the rest of the application. This is why I kept enrichment separate: collecting event records is essential, but titles are supplementary metadata.
 
@@ -594,3 +598,19 @@ For an unfiltered, two-degree worldwide view, `event_world_cells` stores event c
 The Linux rehearsal helped connect the query design to the resource limits. On the same 272,815-point local window, the old grouping took 519 ms and the hourly-cell query took 25 ms, returning the same 2,041 cells. Those timings cover the direct SQL comparison. [Measured workload and limits](V1.3_LINUX_VALIDATION.md#real-feed-resource-and-query-checks)
 
 The country profile needs a different set of fields. Its locations and publisher hosts both came from raw records, so a seven-day US query reached back into the raw table more than 185,000 times even when the caller left out sources. Revision `0016_country_profile` stores a small projection keyed by event identity. An index on country and event time finds the records for the window. PostgreSQL keeps the projection current within the ingestion transaction and removes expired rows through the foreign key. The API can read the projection under the same restricted role. The window, category filter, grouping, and ranking remain those of the original query. [Country-profile execution plans and timings](V1.3_PRODUCTION_VALIDATION.md#seven-day-country-profiles)
+
+## Reading the headlines together
+
+I wanted a way to notice when the same headline turned up on several sites without losing the links. Three different counts come up in the process.
+
+1. PostgreSQL takes up to 20,000 recent records **after** the filters. Several can point to one URL.
+2. It groups identical trimmed URLs and takes the newest 240 with a GKG title. The time belongs to the latest matching record for each URL. A title can arrive late or change as a publisher updates a page.
+3. The browser checks each URL and compares the available headlines. It ignores case, normalizes Unicode and handles a few specific publisher labels and prefixes. It preserves word order, numbers, questions and negations. A short, generic title usually has too little information. The [matching code](../frontend/src/storyAnalysis.ts) shows the exact rules.
+
+**Across sites** starts with the newest eligible title. A group needs the same normalized words on at least two hostnames, with at most 30 minutes between the earliest and latest record times. A link at 12:00 and another at 12:30 can match. A third at 13:00 can’t extend that group through the middle link. A hostname counts once after lowercasing and dropping an initial `www.`. Groups with more hosts appear first. The time list shows when the records appeared, so it can’t establish who broke a story.
+
+**Source mix** gives every usable URL one vote. If a site has $n_i$ of the $N$ links, its share is $p_i = n_i/N$. A simple measure of concentration is the sum of squared shares. Taking its reciprocal gives the effective number of equally represented sites, $1/\sum_i p_i^2$. For 15 links from one site and five from a second, that works out to $1/(0.75^2+0.25^2)=1.6$. Ten links each would give 2. I show the counts alone below 20 links. That cutoff is a display choice. It doesn’t make this a random sample, identify common owners or estimate the number of independent accounts.
+
+**The share sentence** reads the first eligible change from the existing Trends comparison. It uses the same worldwide denominators, coverage checks and time boundaries. The coverage link fixes that period and country in the URL. There’s no text generation, model subscription or extra history query.
+
+The [validation notes](V1.5_VALIDATION.md) show what happened on six days of retained data. [API shape](API_REFERENCE.md#headline-sample)

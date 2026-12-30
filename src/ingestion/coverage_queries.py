@@ -7,6 +7,7 @@ RECORD_LIMIT = 20_000
 CONTEXT_POOL = 72
 PAGE_SIZE = 12
 MAX_PAGE = CONTEXT_POOL // PAGE_SIZE
+BRIEFING_LIMIT = 240
 # Public HTTP(S) hostnames with ordinary URL paths. Keep the stored path, query,
 # fragment, and scheme for grouping. Do not infer titles or follow redirects.
 SOURCE_HOST = (
@@ -17,12 +18,32 @@ SOURCE_HOST = (
 
 def fetch_source_coverage(
     connection, filters: EventFilters, domain: str | None, *, order: str = "recent", search: str | None = None,
-    page: int = 1,
+    page: int = 1, briefing: bool = False,
 ) -> dict:
     where, params = filters.where()
-    varied = order == "varied" and domain is None
+    varied = order == "varied" and domain is None and not briefing
+    # A briefing limits titled URLs only. Counts still describe the whole slice.
+    titled_only = "AND title IS NOT NULL" if briefing else ""
+    title_search = "m.title_search" if search else "NULL::tsvector AS title_search"
+    candidate_limit = BRIEFING_LIMIT if briefing else CONTEXT_POOL
+    article_limit = BRIEFING_LIMIT if briefing else PAGE_SIZE
+    article_offset = 0 if briefing else (page - 1) * PAGE_SIZE
+    # Coverage stops at its last page. The briefing flags titles beyond its cap.
+    probe_limit = candidate_limit + int(briefing)
     context_order = "date_trunc('hour', last_seen, 'UTC') DESC, detail DESC, last_seen DESC, latest_id DESC"
     display_order = f"(publisher_rank - 1) / 2, {context_order}" if varied else "last_seen DESC, latest_id DESC"
+    # Only the varied sort needs editorial detail and per-host ranking.
+    ranking = f""", detailed AS (
+            SELECT *, (event_code IS NOT NULL)::int
+                    + (actor1_name IS NOT NULL AND actor2_name IS NOT NULL AND actor1_name <> actor2_name)::int
+                    + (geographic_precision IN ('locality', 'administrative_area', 'country'))::int AS detail
+            FROM representatives
+        ), ranked AS (
+            SELECT *, row_number() OVER (PARTITION BY regexp_replace(domain, '^www\\.', '')
+                                         ORDER BY {context_order}) AS publisher_rank
+            FROM detailed
+        )""" if varied else ""
+    page_source = "ranked" if varied else "representatives"
     # OFFSET 0 keeps each raw URL lookup tied to the capped slice. PostgreSQL
     # otherwise chose to hash join by scanning the full raw table in Azure.
     return fetch_one(connection, f"""
@@ -54,13 +75,14 @@ def fetch_source_coverage(
         ), source_scope AS MATERIALIZED (
             SELECT a.*, title, language, title_search
             FROM articles a LEFT JOIN LATERAL (
-                SELECT m.title, m.language, m.title_search FROM article_metadata m
+                SELECT m.title, m.language, {title_search} FROM article_metadata m
                 WHERE m.url_key = md5(a.url) AND m.url = a.url OFFSET 0
             ) metadata ON true
             WHERE (%s::text IS NULL OR a.domain = %s)
         ), matching AS (
             SELECT * FROM source_scope
             WHERE (%s::text IS NULL OR title_search @@ plainto_tsquery('simple', %s))
+              {titled_only}
         ), candidate_links AS (
             SELECT * FROM matching
             ORDER BY last_seen DESC, latest_id DESC LIMIT %s
@@ -71,18 +93,9 @@ def fetch_source_coverage(
             FROM candidate_links p JOIN normalized_events n ON n.event_id = p.latest_id
             JOIN raw_events r ON r.id = n.raw_event_id
             LEFT JOIN gdelt_event_context c ON c.raw_event_id = r.id
-        ), detailed AS (
-            SELECT *, (event_code IS NOT NULL)::int
-                    + (actor1_name IS NOT NULL AND actor2_name IS NOT NULL AND actor1_name <> actor2_name)::int
-                    + (geographic_precision IN ('locality', 'administrative_area', 'country'))::int AS detail
-            FROM representatives
-        ), ranked AS (
-            SELECT *, row_number() OVER (PARTITION BY regexp_replace(domain, '^www\\.', '')
-                                         ORDER BY {context_order}) AS publisher_rank
-            FROM detailed
-        ), page AS (
-            SELECT ranked.*, row_number() OVER (ORDER BY {display_order}) AS position
-            FROM ranked ORDER BY position LIMIT %s OFFSET %s
+        ){ranking}, page AS (
+            SELECT {page_source}.*, row_number() OVER (ORDER BY {display_order}) AS position
+            FROM {page_source} ORDER BY position LIMIT %s OFFSET %s
         )
         SELECT (SELECT count(*) FROM inspected) AS inspected_records,
                (SELECT count(*) > %s FROM recent) AS truncated,
@@ -103,4 +116,5 @@ def fetch_source_coverage(
                             CASE WHEN title IS NOT NULL THEN 'gdelt_gkg' END)
                     ORDER BY position), '[]') FROM page) AS articles
         """, (*params, RECORD_LIMIT + 1, RECORD_LIMIT, SOURCE_HOST, domain, domain, search, search,
-              CONTEXT_POOL, PAGE_SIZE, (page - 1) * PAGE_SIZE, RECORD_LIMIT, search, CONTEXT_POOL, page * PAGE_SIZE))
+              candidate_limit, article_limit, article_offset, RECORD_LIMIT, search,
+              probe_limit, article_offset + article_limit))

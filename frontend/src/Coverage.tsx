@@ -75,7 +75,7 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
 
   return (
     <section ref={section} className="panel coverage-panel" id="coverage" tabIndex={-1}>
-      <PanelHeading title="News coverage"
+      <PanelHeading title="Source Coverage" tag="Distinct article links"
         subtitle={`${placeName} · ${filters?.category ? categoryLabel(filters.category) : 'All categories'}`}>
         <a href="#events" className="outline-button">View event records</a>
       </PanelHeading>

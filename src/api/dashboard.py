@@ -196,6 +196,16 @@ def coverage(
     return {"filters": filters, **result}
 
 
+@router.get("/briefing")
+def briefing(params: DashboardFilters):
+    filters = params.window()
+    with get_connection() as connection:
+        result = fetch_source_coverage(connection, filters, None, briefing=True)
+    for article in result["articles"]:
+        article["event_label"] = get_event_label(article["event_code"] or "")
+    return {"filters": filters, **result}
+
+
 def grid_resolution(south: float, west: float, north: float, east: float) -> float:
     width = east - west if east >= west else 360 + east - west
     for degrees in (0.25, 0.5, 1):
