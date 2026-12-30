@@ -154,10 +154,14 @@
   display: flex; align-items: center; justify-content: space-between; gap: .45rem;
   padding: 0 .82rem .52rem; flex-wrap: wrap;
 }
-.region-switch, .map-layer-switch, .feed-switch { display: flex; gap: .2rem; flex-wrap: wrap; }
+.region-switch, .map-layer-switch, .feed-switch { display: flex; gap: .2rem; flex-wrap: wrap; align-items: center; }
+.region-label {
+  font: 600 .62rem var(--mono); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--subtle); margin-right: .22rem; white-space: nowrap;
+}
 .region-switch button, .map-layer-switch button, .feed-switch button {
   background: var(--surface-deep); border: 1px solid var(--border-strong);
-  padding: .3rem .52rem; border-radius: 2px; color: var(--muted);
+  padding: .34rem .54rem; min-height: 2rem; border-radius: 2px; color: var(--muted);
   font: 600 .67rem var(--mono); text-transform: uppercase; letter-spacing: .04em;
 }
 .region-switch button:hover, .map-layer-switch button:hover, .feed-switch button:hover {
@@ -175,11 +179,39 @@
   background: radial-gradient(125% 100% at 50% 45%, transparent 54%, rgba(8, 13, 18, 0.56) 100%);
   box-shadow: inset 0 0 0 1px rgba(72, 192, 216, 0.12);
 }
+.map-labels-layer {
+  position: absolute; inset: 0; z-index: 460; pointer-events: none; overflow: hidden;
+}
+.map-label {
+  position: absolute; transform: translate(-50%, -50%);
+  font: 600 .59rem/1 var(--mono); letter-spacing: .08em;
+  color: rgba(206, 222, 236, 0.86); white-space: nowrap; user-select: none;
+  text-shadow: 0 1px 2px #05090e, 0 -1px 2px #05090e, 1px 0 2px #05090e, -1px 0 2px #05090e;
+}
+.map-label-selected {
+  color: #7ad6ea; font-weight: 700; font-size: .64rem;
+  text-shadow: 0 1px 3px #04080d, 0 -1px 3px #04080d, 1px 0 3px #04080d, -1px 0 3px #04080d;
+}
+.map-selection-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .38rem .78rem; border-top: 1px solid rgba(72, 192, 216, 0.35);
+  background: rgba(14, 30, 42, 0.94); font: .72rem var(--mono); color: var(--ink);
+}
+.map-selection-bar strong { color: var(--accent); }
+.map-selection-bar button {
+  display: grid; place-items: center; width: 1.7rem; height: 1.7rem;
+  border: 1px solid var(--border-strong); border-radius: 2px;
+  background: var(--surface-deep); color: var(--muted);
+}
+.map-selection-bar button:hover { color: var(--ink); border-color: var(--accent); }
 @media (pointer: coarse) {
-  .map-controls button { width: 2.35rem; height: 2.35rem; font-size: 1.25rem; }
+  .map-controls button { width: 2.55rem; height: 2.55rem; font-size: 1.25rem; }
+  .region-switch button, .map-layer-switch button { min-height: 2.5rem; padding-inline: .66rem; }
   .map-message { font-size: .75rem; }
 }
 .map-footer { background: var(--surface-deep); color: var(--muted); border-top: 1px solid var(--border); padding: .48rem .78rem; }
+.map-legend { flex-wrap: wrap; row-gap: .28rem; }
+.map-legend span { white-space: nowrap; }
 .map-legend i { width: .62rem; height: .62rem; border: 1px solid rgba(147, 167, 188, 0.3); }
 .map-fallback { color: var(--muted); }
 
@@ -207,6 +239,7 @@
 .byline { margin-bottom: .18rem; }
 .byline strong { color: var(--amber); }
 .brief-meta { margin-top: .2rem; }
+.brief-place { margin-top: .14rem; font: .66rem/1.35 var(--mono); color: var(--muted); }
 .brief-scroll article a { font: 600 .9rem/1.3 "Segoe UI", system-ui, sans-serif; color: var(--ink); }
 .brief-scroll article a:hover { color: var(--accent); }
 .brief-scroll article a svg { color: var(--accent); opacity: .82; }
@@ -295,7 +328,7 @@
   .sidebar nav svg { display: none; }
   .brand small { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 880px) {
   .sidebar { flex-direction: column; align-items: stretch; gap: .38rem; padding: .48rem .72rem; }
   .sidebar-ops { justify-content: flex-start; }
   .sidebar-ops .icon-button { margin-left: auto; }
@@ -303,6 +336,8 @@
   .sidebar nav a { justify-content: center; flex: 1; padding: .44rem .12rem; }
   .brand { font-size: .88rem; }
   [id] { scroll-margin-top: 7.4rem; }
+}
+@media (max-width: 760px) {
   .workspace { padding: .72rem .75rem; }
   .brief-scroll { flex: auto; height: 21rem; }
   .telemetry-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -326,6 +361,7 @@
 }
 @media (max-width: 490px) {
   .map-frame { min-height: 15rem; }
+  .region-switch button, .map-layer-switch button { min-height: 2.35rem; padding-inline: .52rem; }
   .feed-switch button { min-height: 2.15rem; font-size: .68rem; }
   .sidebar nav a { font-size: .68rem; padding-inline: .08rem; }
   .brand-icon { width: 1.7rem; height: 1.7rem; }

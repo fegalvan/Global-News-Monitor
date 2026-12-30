@@ -1,6 +1,6 @@
 import type { Analytics, Comparison, CountryProfile, Filters, History, Period } from './api'
 import { queryParams } from './api'
-import { categoryLabel, count, coverageTotals, latestComparableDay, periodLink, utc } from './format'
+import { categoryLabel, count, coverageTotals, isWeekly, percentage, signedPercent, latestComparableDay, periodLink, utc } from './format'
 import { PanelHeading } from './Panels'
 import { useResource } from './useDashboard'
 import { lazy, Suspense, useState } from 'react'
@@ -37,7 +37,7 @@ function Change({ title, comparison, filters, boundary }: {
       <h3>{title}</h3>
       {absolute_change === null
         ? <strong>{incomplete ? 'Incomplete coverage' : 'Category rules differ'}</strong>
-        : <strong>{signed(absolute_change)} records{percent_change === null ? '' : ` · ${signed(percent_change, 1)}%`}</strong>}
+        : <strong>{signed(absolute_change)} records{percent_change === null ? '' : ` · ${signedPercent(percent_change)}`}</strong>}
       <p>Previous {observed(previous)} · Current {observed(current)}</p>
       {incomplete && <small>Source updates {previous.completed}/{previous.expected} previous · {current.completed}/{current.expected} current</small>}
       {comparison.category_rules_changed && <small>Category comparisons are unavailable across a change in the coding rules.</small>}
@@ -74,7 +74,7 @@ function Change({ title, comparison, filters, boundary }: {
 }
 
 function CountryShares({ data, filters }: { data: History; filters: Filters }) {
-  const [week, setWeek] = useState(false)
+  const [week, setWeek] = useState(() => isWeekly(filters))
   const daily = data.comparison_24h.country_shares
   const weekly = data.comparison_7d.country_shares
   const useWeek = Boolean(weekly && (week || !daily))
@@ -105,9 +105,8 @@ function CountryShares({ data, filters }: { data: History; filters: Filters }) {
               {(['previous', 'current'] as const).map((key) => {
                 const total = key === 'previous' ? previous_total : current_total
                 const retained = row[`${key}_retained`]
-                const share = 100 * row[key] / total
                 return <td key={key}>
-                  <strong>{share > 0 && share < .01 ? '<0.01' : share.toFixed(2)}%</strong>
+                  <strong>{percentage(row[key], total)}</strong>
                   {retained ? <a href={periodLink(comparison[key], { ...filters, country: row.country_code })}
                     aria-label={`Open ${key} ${row.country_name} coverage, ${count(retained)} of ${count(row[key])} records retained`}>
                     {count(row[key])}{retained < row[key] && '*'}</a> : <span>{count(row[key])}</span>}
@@ -143,7 +142,7 @@ export function HistoricalAnalysis({ filters, query, unavailable, placeName }: {
       <PanelHeading title="Reporting trends" subtitle={`${placeName} · ${filters?.category ? categoryLabel(filters.category) : 'All categories'}`} />
       {data && filters ? (
         <div className="history-content">
-          <p className="history-time">Comparisons end at {utc(data.comparison_24h.current.end)}. Trends rounds down to the hour.</p>
+          <p className="history-time">Comparisons end at {utc(data.comparison_24h.current.end)}. Trends uses the last elapsed UTC hour at or before the selected end.</p>
           {latest && <p className="history-time"><a href={periodLink(latest, filters, 'indicators')}>
             Compare the latest complete pair of days in the chart</a> · through {utc(latest.start).slice(0, 11)}</p>}
           {filters?.category && data.category_history_from && data.daily.some((day) => Date.parse(day.start) < Date.parse(data.category_history_from!))
@@ -155,7 +154,7 @@ export function HistoricalAnalysis({ filters, query, unavailable, placeName }: {
           {[data.comparison_24h, data.comparison_7d].some(({ current, previous }) =>
             current.retained < current.observed || previous.retained < previous.observed) &&
             <p className="history-time">Some record details have expired. Trends keeps hourly counts for 90 days. Links use only retained records.</p>}
-          <CountryShares data={data} filters={filters} />
+          <CountryShares key={String(isWeekly(filters))} data={data} filters={filters} />
           <div className="anomaly-card">
             <h3>Unusual increases</h3>
             <strong className={data.anomaly.status === 'elevated' ? 'elevated-activity' : undefined}>

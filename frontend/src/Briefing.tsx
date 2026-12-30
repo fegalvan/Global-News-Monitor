@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowUpRight, Radio } from 'lucide-react'
 import { queryParams, type Filters, type SourceCoverage } from './api'
-import { categoryLabel, count, sourceLink, utc } from './format'
+import { categoryLabel, count, precisionLabels, sourceLink, utc } from './format'
 import { sourceMix } from './sourceMix'
 import { groupRelatedHeadlines } from './storyAnalysis'
 import { useResource } from './useDashboard'
@@ -33,7 +33,8 @@ function Headlines({ data }: { data: SourceCoverage }) {
     </div>
     <div className="sample-span">
       {data.has_more ? `Newest ${count(n)} of ${count(data.titled_urls ?? n)} titled links` : `${count(n)} usable links`}
-      {n < data.articles.length && ` (${count(data.articles.length - n)} skipped)`} · Latest record times<br />
+      {n < data.articles.length && ` (${count(data.articles.length - n)} skipped)`}{data.truncated && ' · ' + count(data.inspected_records) + ' newest records sampled'}<br />
+      Latest record times ·{' '}
       {utc(articles.at(-1)!.latest_record_time)} – {utc(articles[0].latest_record_time)}
     </div>
     <div className="brief-scroll" tabIndex={0} aria-label="Headline results" role="region" key={active}>
@@ -56,11 +57,14 @@ function Headlines({ data }: { data: SourceCoverage }) {
           </article>)}
       </>}
       {active === 'Latest' && <>
-        <p>Headlines can arrive late or change after a record appears.</p>
+        <p>GDELT matches places mentioned in reporting. A place can be a passing reference.</p>
         {articles.slice(0, limit).map(article => <article key={article.url.trim()}>
           <div className="byline"><strong>{article.domain}</strong> · {utc(article.latest_record_time)}</div>
           <Headline article={article} />
-          <div className="brief-meta">GDELT · {article.country_name} · {categoryLabel(article.category)}</div>
+          <div className="brief-meta">{categoryLabel(article.category)} · {article.country_name || 'Unknown country'}</div>
+          <div className="brief-place">{article.location_name
+            ? <><bdi>{article.location_name}</bdi> · {precisionLabels[article.geographic_precision]}</>
+            : 'No place name in this record'}</div>
         </article>)}
       </>}
       {active === 'Source mix' && <>
@@ -78,7 +82,7 @@ function Headlines({ data }: { data: SourceCoverage }) {
       <summary>How this sample works</summary>
       <p>Up to 240 newest titled links from {count(data.inspected_records)} {data.truncated ? 'most recent' : 'matching'} records.
         {' '}{count(data.titled_urls ?? 0)} of {count(data.unique_urls)} links had titles. Times mark each link’s latest GDELT record.
-        Matching word sequences must fall within 30 minutes. A match alone cannot confirm an event.
+        Coverage uses a separate sample of up to 72 links, including links without titles. Matching word sequences must fall within 30 minutes. A match alone cannot confirm an event.
         {' '}<a href="https://github.com/fegalvan/Global-News-Monitor/blob/main/docs/TECHNICAL_WALKTHROUGH.md#reading-the-headlines-together">Method</a></p>
     </details>
   </>
@@ -96,7 +100,7 @@ export function Briefing({ filters, refresh, placeName, unavailable }: {
         <h2><Radio size={15} aria-hidden="true" /> Live Signal Feed</h2>
         <p>{placeName} · {filters?.category ? categoryLabel(filters.category) : 'All categories'}</p>
       </div>
-      <a href="#coverage">All links <span aria-hidden="true">↓</span></a>
+      <a href="#coverage">Explore coverage <span aria-hidden="true">↓</span></a>
     </div>
     {query.data ? <Headlines key={filters && queryParams(filters)} data={query.data} /> : query.error || unavailable
       ? <p className="panel-empty" role="alert">{query.error ? <>Signal feed unavailable. <button className="text-button"

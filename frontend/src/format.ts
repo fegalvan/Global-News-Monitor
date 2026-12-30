@@ -34,7 +34,7 @@ export function coverageTotals(coverage: Coverage[]) {
   }), { expected: 0, completed: 0, expired: 0 })
 }
 
-export function periodLink(period: Window, filters: Filters, section: 'coverage' | 'indicators' = 'coverage') {
+export function periodLink(period: Window, filters: Filters, section: 'coverage' | 'indicators' | 'share-title' = 'coverage') {
   const params = new URLSearchParams({
     start: new Date(period.start).toISOString(), end: new Date(period.end).toISOString(),
   })
@@ -95,7 +95,25 @@ export function readSelection(params: URLSearchParams) {
   } as const
 }
 
-export function activitySeries(rows: Sample[], window: Window, bucket: Bucket, coverage: Coverage[]) {
+export function isWeekly(window: Window) {
+  return Date.parse(window.end) - Date.parse(window.start) === 7 * DAY
+}
+
+export function percentage(value: number, total: number, digits = 2) {
+  if (!total) return '—'
+  const unit = 10 ** -digits
+  const share = 100 * value / total
+  if (value > 0 && share < unit) return '<' + unit.toFixed(digits) + '%'
+  if (value < total && share.toFixed(digits) === (100).toFixed(digits)) return '>' + (100 - unit).toFixed(digits) + '%'
+  return share.toFixed(digits) + '%'
+}
+
+export function signedPercent(change: number) {
+  if (change && Math.abs(change) < .1) return change < 0 ? '−<0.1%' : '+<0.1%'
+  return new Intl.NumberFormat(undefined, { signDisplay: 'exceptZero', maximumFractionDigits: 1 }).format(change) + '%'
+}
+
+export function activitySeries(rows: Sample[], window: Window, bucket: Bucket, coverage: Coverage[], checkedAt = Date.now()) {
   const size = bucket === 'hour' ? HOUR : DAY
   const start = Date.parse(window.start)
   const first = Math.floor(start / size) * size
@@ -105,8 +123,9 @@ export function activitySeries(rows: Sample[], window: Window, bucket: Bucket, c
     (row) => row.expected_exports === size / (15 * 60_000) && row.completed_exports === row.expected_exports,
   ).map((row) => Date.parse(row.bucket_start)))
   const series = []
+  const safeNow = Number.isFinite(checkedAt) ? checkedAt : Date.now()
   for (let time = first; time < end; time += size) {
-    const complete = time >= start && time + size <= end && observed.has(time)
+    const complete = time >= start && time + size <= Math.min(end, safeNow) && observed.has(time)
     series.push({ time, count: complete ? counts.get(time) ?? 0 : null })
   }
   return series

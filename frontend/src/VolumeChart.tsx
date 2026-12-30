@@ -10,7 +10,9 @@ export default function VolumeChart({ analytics, window, bucket, loading }: {
   analytics?: Analytics; window: Window; bucket: Bucket; loading: boolean
 }) {
   const coverage = analytics?.coverage ?? []
-  const rows = activitySeries(analytics?.series ?? [], window, bucket, coverage)
+  const parsedCheckedAt = analytics?.checked_at_utc ? Date.parse(analytics.checked_at_utc) : NaN
+  const checkedAt = Number.isFinite(parsedCheckedAt) ? parsedCheckedAt : undefined
+  const rows = activitySeries(analytics?.series ?? [], window, bucket, coverage, checkedAt)
   return (
     <section className="panel volume-panel">
       <PanelHeading title="Activity Timeline" tag="Complete intervals only" subtitle={`Event records per complete ${bucket} · UTC`} />
@@ -34,7 +36,7 @@ export default function VolumeChart({ analytics, window, bucket, loading }: {
         </div>
       ) : <p className="panel-empty">{loading ? 'Loading reporting activity…' : analytics ? `No complete ${bucket === 'hour' ? 'hours' : 'days'} in this selection.` : 'Reporting activity unavailable.'}</p>}
       {analytics && rows.some((row) => row.count === null) && <p className="coverage-note">
-        Gaps mark missing updates or partial {bucket === 'hour' ? 'hours' : 'days'} at the edges of the window.
+        Gaps mark missing updates, partial {bucket === 'hour' ? 'hours' : 'days'} at the edges, or intervals not yet finished in UTC.
       </p>}
     </section>
   )

@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import type { FormEvent } from 'react'
 import { Activity, ChartNoAxesColumn, CircleAlert, Globe2, List, MapPin, Newspaper, Radio, RefreshCw } from 'lucide-react'
 import { queryParams, type Bucket, type History, type Window } from './api'
-import { categoryLabel, categories, count, coverageTotals, customWindow, freshnessStatus, liveWindow, readSelection, utc } from './format'
+import { categoryLabel, categories, count, coverageTotals, customWindow, freshnessStatus, isWeekly, liveWindow, percentage, readSelection, utc } from './format'
 import { CategoryChart, CountryChart, EventFeed, PanelHeading } from './Panels'
 import { CountryOverview, HistoricalAnalysis } from './Intelligence'
 import { PhotoReports } from './PhotoReports'
@@ -88,6 +88,7 @@ export default function App() {
     }
   }, [])
 
+  const hasTrends = Boolean(trends.data)
   useEffect(() => {
     const section = location.hash && document.getElementById(navigation)
     const main = document.getElementById('main')
@@ -108,7 +109,7 @@ export default function App() {
       globalThis.addEventListener(event, stop, { signal: listeners.signal, passive: true })
     }
     return stop
-  }, [navigation])
+  }, [navigation, hasTrends])
 
   useEffect(() => {
     const url = new URL(location.href)
@@ -159,7 +160,7 @@ export default function App() {
       detail: 'Distinct event locations by country' },
     { label: 'Records on the map', value: analytics && count(analytics.summary.geolocated_events), icon: MapPin,
       detail: analytics?.summary.total_events
-        ? `${(100 * analytics.summary.geolocated_events / analytics.summary.total_events).toFixed(1)}% of selected records`
+        ? `${percentage(analytics.summary.geolocated_events, analytics.summary.total_events, 1)} of selected records`
         : 'Events with valid coordinates' },
     { label: 'Most reported category', value: topCategory && categoryLabel(topCategory.primary_category), icon: ChartNoAxesColumn,
       detail: topCategory ? `${count(topCategory.count)} records` : 'By record count' },
@@ -293,7 +294,7 @@ export default function App() {
 
         <div className="overview-grid">
           <section className="panel map-panel">
-            <PanelHeading title="Global Activity Map" tag="Geolocated records only" subtitle="Select a country to filter. Counts measure coverage, not severity." />
+            <PanelHeading title="Global Activity Map" tag="Reporting volume" subtitle="Select a country to filter. Region buttons only change the view." />
             <Suspense fallback={<div className="map-frame map-fallback">Loading world map…</div>}>
               <ActivityMap filters={board.data?.filters ?? null} countries={board.countries} activeCountry={country}
                 totals={analytics?.country_counts} truncated={analytics?.country_counts_truncated}
@@ -303,7 +304,7 @@ export default function App() {
           <Briefing unavailable={board.error && !board.data} filters={board.data?.filters ?? null} placeName={countryName || 'Worldwide'} refresh={refresh} />
         </div>
 
-        {trends.data && board.data && <Insight data={trends.data} filters={board.data.filters} week={mode === '7'} />}
+        {trends.data && board.data && <Insight data={trends.data} filters={board.data.filters} week={isWeekly(board.data.filters)} />}
 
         <PhotoReports />
 

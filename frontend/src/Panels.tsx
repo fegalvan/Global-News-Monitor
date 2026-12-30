@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import type { Analytics, EventPage } from './api'
-import { categoryLabel, categoryColors, count, precisionLabels, sourceLink, utc } from './format'
+import { categoryLabel, categoryColors, count, percentage, precisionLabels, sourceLink, utc } from './format'
 
 export function PanelHeading({ title, subtitle, tag, children }: { title: string; subtitle?: string; tag?: string; children?: ReactNode }) {
   return (
@@ -23,7 +23,7 @@ export function CountryChart({ analytics, country, onCountry, loading }: {
   const maximum = ranks[0]?.count || 1
   return (
     <section className="panel ranking-panel">
-      <PanelHeading title="Top Countries" tag="Complete selection" subtitle="Up to five countries by record count. Select to filter." />
+      <PanelHeading title="Top Countries" tag="Retained records" subtitle="Up to five countries by record count. Select to filter." />
       {ranks.length ? (
         <ol className="country-chart">
           {ranks.map((row) => (
@@ -64,7 +64,7 @@ export function CategoryChart({ analytics, category, onCategory, loading }: {
               <li key={label}>
                 <button type="button" aria-pressed={category === label} onClick={() => onCategory(label)}>
                   <i style={{ background: categoryColors[label] }} />{categoryLabel(label)}
-                  <span>{count(value)}</span><span>{(100 * value / total).toFixed(1)}%</span>
+                  <span>{count(value)}</span><span>{percentage(value, total, 1)}</span>
                 </button>
               </li>
             ))}
