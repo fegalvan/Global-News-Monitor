@@ -56,7 +56,7 @@ const officialChannels = [
       { label: 'NASA Live & NASA+', url: 'https://www.nasa.gov/live/', note: 'Official space & launch stream' },
       { label: 'NASA Launch Schedule', url: 'https://www.nasa.gov/events/', note: 'Upcoming mission windows' },
       { label: 'SpaceX Webcasts', url: 'https://www.spacex.com/webcast', note: 'Mission live/recorded page' },
-      { label: 'UN Web TV / Live', url: 'https://webtv.un.org/', note: 'Official diplomatic sessions' },
+      { label: 'UN Web TV / Live', url: 'https://webtv.un.org/en', note: 'Official diplomatic sessions' },
     ],
   },
 ]
@@ -76,7 +76,7 @@ export function PhotoReports() {
           <span className="panel-tag">Independent observation stream</span>
           <h2 id="photo-title">World Window & Observations</h2>
         </div>
-        <p>Live public telemetry, official links, and dated Earth captures · Separate from GDELT news records</p>
+        <p>Recent public telemetry (cached · see Checked times), official links, and dated Earth captures · Separate from GDELT news records</p>
       </div>
 
       <div className="obs-live-grid">
@@ -92,7 +92,7 @@ export function PhotoReports() {
           {epic.data && epicImgSrc ? (
             <>
               <div className="obs-epic-frame">
-                <img src={epicImgSrc} alt={`Sunlit Earth photographed by DSCOVR EPIC on ${utc(epic.data.captured_at)}`}
+                <img src={epicImgSrc} alt={`${epic.data.caption || 'Earth full-disk view'} photographed by DSCOVR EPIC on ${utc(epic.data.captured_at)}`}
                   width="320" height="320" loading="lazy"
                   onError={(event) => { event.currentTarget.hidden = true }} />
               </div>
@@ -171,7 +171,7 @@ export function PhotoReports() {
                   ))}
                 </ul>
                 <small className="obs-foot">
-                  Toggle on the map above ·{' '}
+                  Showing {latestQuakes.length} of {quakes.data.items.length} · Toggle on the map above ·{' '}
                   <a href={quakes.data.source_url} target="_blank" rel="noopener noreferrer">All USGS quakes</a>
                 </small>
               </>

@@ -48,6 +48,7 @@ export default function App() {
   const [refresh, setRefresh] = useState(0)
   const [resetKey, setResetKey] = useState(0)
   const [countryQuery, setCountryQuery] = useState('')
+  const [countryLookupError, setCountryLookupError] = useState('')
   const [headlineJump, setHeadlineJump] = useState('')
   const [mobileHeroTab, setMobileHeroTab] = useState<'map' | 'feed'>('map')
   const [viewRegion, setViewRegion] = useState('global')
@@ -172,7 +173,10 @@ export default function App() {
   function submitCountryLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const needle = countryQuery.trim().toLowerCase()
-    if (!needle) return
+    if (!needle) {
+      setCountryLookupError('')
+      return
+    }
     const match = countries.find((row) =>
       row.country_code?.toLowerCase() === needle
       || row.country_name.toLowerCase() === needle
@@ -181,6 +185,9 @@ export default function App() {
     if (match?.country_code) {
       setCountry(match.country_code)
       setCountryQuery('')
+      setCountryLookupError('')
+    } else {
+      setCountryLookupError(`No country matches “${countryQuery.trim()}”.`)
     }
   }
 
@@ -198,7 +205,9 @@ export default function App() {
     setCategory('')
     changeMode('1')
     setCountryQuery('')
+    setCountryLookupError('')
     setHeadlineJump('')
+    setHeadlineJumpToken((prev) => ({ text: '', id: (prev?.id ?? 0) + 1 }))
     setResetKey((current) => current + 1)
     setMapResetToken((current) => current + 1)
   }
@@ -317,8 +326,9 @@ export default function App() {
               <form className="quick-country-form" onSubmit={submitCountryLookup}>
                 <label>Jump to country
                   <input type="search" list="gnm-country-options" value={countryQuery} placeholder="Type name or code…"
-                    onChange={(event) => setCountryQuery(event.target.value)} />
+                    onChange={(event) => { setCountryQuery(event.target.value); if (countryLookupError) setCountryLookupError('') }} />
                 </label>
+                {countryLookupError && <small className="range-error" role="status">{countryLookupError}</small>}
                 <datalist id="gnm-country-options">
                   {countries.map((row) => <option key={row.country_code} value={`${row.country_name} (${row.country_code})`} />)}
                 </datalist>
@@ -349,32 +359,30 @@ export default function App() {
             )}
           </details>
 
-          {(hasFilters || scopeMismatch) && (
-            <div className="scope-chip-strip" aria-label="Active filters">
-              {country && (
-                <button type="button" className="scope-chip" onClick={() => setCountry('')} aria-label={`Clear country filter ${countryName}`}>
-                  {countryName} ({country}) <X size={13} aria-hidden="true" />
-                </button>
-              )}
-              {category && (
-                <button type="button" className="scope-chip" onClick={() => setCategory('')} aria-label={`Clear category filter ${categoryLabel(category)}`}>
-                  {categoryLabel(category)} <X size={13} aria-hidden="true" />
-                </button>
-              )}
-              {scopeMismatch && (
-                <button type="button" className="scope-chip scope-chip-muted" onClick={() => setMapResetToken((n) => n + 1)}>
-                  {scopeMismatch} · Reset view
-                </button>
-              )}
-              <form className="inline-headline-search" onSubmit={submitHeadlineJump}>
-                <Search size={13} aria-hidden="true" />
-                <input type="search" value={headlineJump} placeholder="Search headlines in Coverage…"
-                  aria-label="Search headlines in Coverage" maxLength={80}
-                  onChange={(event) => setHeadlineJump(event.target.value)} />
-                <button type="submit">Go</button>
-              </form>
-            </div>
-          )}
+          <div className="scope-chip-strip" role="group" aria-label="Active filters and headline search">
+            {country && (
+              <button type="button" className="scope-chip" onClick={() => setCountry('')} aria-label={`Clear country filter ${countryName}`}>
+                {countryName} ({country}) <X size={13} aria-hidden="true" />
+              </button>
+            )}
+            {category && (
+              <button type="button" className="scope-chip" onClick={() => setCategory('')} aria-label={`Clear category filter ${categoryLabel(category)}`}>
+                {categoryLabel(category)} <X size={13} aria-hidden="true" />
+              </button>
+            )}
+            {scopeMismatch && (
+              <button type="button" className="scope-chip scope-chip-muted" onClick={() => setMapResetToken((n) => n + 1)}>
+                {scopeMismatch} · Reset view
+              </button>
+            )}
+            <form className="inline-headline-search" onSubmit={submitHeadlineJump}>
+              <Search size={13} aria-hidden="true" />
+              <input type="search" value={headlineJump} placeholder="Search headlines in Coverage…"
+                aria-label="Search headlines in Coverage" maxLength={80}
+                onChange={(event) => setHeadlineJump(event.target.value)} />
+              <button type="submit">Go</button>
+            </form>
+          </div>
         </section>
 
         {incomplete && updates && <p className="window-warning" role="status">

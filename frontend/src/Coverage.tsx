@@ -30,9 +30,9 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
   const page = pagination.key === pageKey ? pagination.page : 1
 
   useEffect(() => {
-    if (!externalSearch?.text) return
-    setVisible(true)
+    if (!externalSearch) return
     const clean = externalSearch.text.trim().slice(0, 80)
+    if (clean) setVisible(true)
     searchInput.current?.setCustomValidity('')
     setHeadlineInput(clean)
     setHeadlineSearch(clean)

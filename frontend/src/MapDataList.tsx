@@ -130,7 +130,9 @@ export function MapDataList({
                   </>
                 )
                 : needle ? `No country matches “${term}”.` : 'No country records in this selection.'}
-              {effectiveMode === 'totals' && truncated && ' Top 250 country codes only; switch to All countries to search every code.'}
+              {truncated && (effectiveMode === 'totals'
+                ? ' Top 250 country codes only; switch to All countries to search every code.'
+                : ' Totals shown are from the top 250 codes in the current filter; “—” means not in that list.')}
             </p>
           </div>
           {rows.length > 0 && (
@@ -146,7 +148,7 @@ export function MapDataList({
                         {row.country_name} <span className="map-list-code">({row.country_code})</span>
                       </button>
                     ) : <span className="map-list-plain">{row.country_name}</span>}
-                    <b>{effectiveMode === 'catalog' && !totalByCode.has(row.country_code ?? '') ? (activeCountry ? 'Switch' : '0') : count(row.count)}</b>
+                    <b>{effectiveMode === 'catalog' && !totalByCode.has(row.country_code ?? '') ? (activeCountry ? 'Switch' : '—') : count(row.count)}</b>
                     <em>{shape}</em>
                   </li>
                 )

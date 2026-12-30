@@ -180,13 +180,13 @@ export default function ActivityMap({
   const [showQuakes, setShowQuakes] = useState(false)
   const [region, setRegion] = useState('global')
   const [inspected, setInspected] = useState<CellInspection | null>(null)
+  const cellDrawerRef = useRef<HTMLDivElement>(null)
 
   const viewport = useResource<MapData>(filters && !byCountry ? `/map?${queryParams(filters, bounds)}` : null, refresh)
   const data = viewport.data
 
   const cellQueryPath = inspected && filters && !byCountry
     ? `/map/cell?${queryParams(filters, {
-        ...bounds,
         grid_south: inspected.gridSouth,
         grid_west: inspected.gridWest,
         degrees: inspected.size,
@@ -194,6 +194,17 @@ export default function ActivityMap({
     : null
   const cellDetail = useResource<CellDetail>(cellQueryPath, refresh)
   const quakeFeed = useResource<EarthquakeFeed>(showQuakes ? '/observations/earthquakes' : null, refresh)
+
+  // Move keyboard focus into the cell drawer when opened and close on Escape.
+  useEffect(() => {
+    if (!inspected || byCountry) return
+    cellDrawerRef.current?.focus({ preventScroll: true })
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setInspected(null)
+    }
+    globalThis.addEventListener('keydown', onKeyDown)
+    return () => globalThis.removeEventListener('keydown', onKeyDown)
+  }, [inspected, byCountry])
 
   // Clear stale cell inspections when filter scope changes.
   const scopeKey = filters ? `${filters.start}|${filters.end}|${filters.country ?? ''}|${filters.category ?? ''}` : ''
@@ -822,7 +833,7 @@ export default function ActivityMap({
       </div>
 
       {inspected && !byCountry && (
-        <div className="map-selection-drawer" role="region" aria-label="Selected grid cell details">
+        <div ref={cellDrawerRef} tabIndex={-1} className="map-selection-drawer" role="region" aria-label="Selected grid cell details">
           <div className="map-selection-bar">
             <span>
               <strong>{count(cellDetail.data?.count ?? inspected.count)} records</strong> in {inspected.size}° cell

@@ -3,7 +3,7 @@
 The dashboard shows three independent live sources next to the news records:
 
 * aviationweather.gov METAR observations for eight fixed airports.
-* The USGS "significant earthquakes, past day" GeoJSON feed.
+* The USGS M4.5+ earthquakes (past day) GeoJSON feed.
 * NASA EPIC's latest natural-color Earth metadata and thumbnail.
 
 Each feed is fetched by the API so a browser talks to one same-origin route
@@ -180,12 +180,12 @@ async def _get(url: str, *, limit: int) -> bytes:
     """One bounded GET with no client-supplied headers, cookies or credentials."""
     try:
         async with httpx.AsyncClient(follow_redirects=False, timeout=REQUEST_TIMEOUT) as client:
-            response = await client.get(url)
+            async with client.stream("GET", url) as response:
+                if response.status_code != 200:
+                    raise UpstreamError(f"upstream returned HTTP {response.status_code}")
+                return await _read_capped(response, limit)
     except httpx.HTTPError as exc:
         raise UpstreamError(f"upstream request failed: {type(exc).__name__}") from exc
-    if response.status_code != 200:
-        raise UpstreamError(f"upstream returned HTTP {response.status_code}")
-    return await _read_capped(response, limit)
 
 
 def _json(payload: bytes) -> Any:
