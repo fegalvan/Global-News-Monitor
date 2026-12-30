@@ -40,7 +40,14 @@ If a separate owner-controlled domain is approved later, evaluate Free WAF and r
 
 References: [Cloudflare WAF](https://developers.cloudflare.com/waf/) · [Primary setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) · [Partial setup](https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/) · [Origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/) · [Docker Scout](https://docs.docker.com/guides/docker-scout/).
 
-For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs [v1.4.0](V1.4_VALIDATION.md#production-rollout).
+For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs [v1.5.0](V1.5_VALIDATION.md#production-rollout).
+
+## v1.5.0 image review
+
+The [v1.5.0 scans](V1.5_VALIDATION.md#production-rollout) use the same Python backend dependency freeze as v1.4.0 and rebuild the web image (`gnm-v150-web:f702fcb`, Caddy `v2.11.9`, `x/net v0.64.0`, `klauspost/compress v1.20.2`, Alpine `3.24.4`).
+
+- Backend (`gnm-v150-api:d72b52a`): **0 critical, 0 fixable high, 0 secrets**; 53 unfixable Debian high entries matching v1.4.0 below.
+- Web (`gnm-v150-web:f702fcb`): **0 critical, 0 fixable high, 0 secrets**; 1 unfixable high (`github.com/go-jose/go-jose/v3`, `CVE-2026-116587`, no v3 fix, unused) and 24 medium entries (including 19 newly flagged OpenTelemetry OTLP exporter rows from the refreshed Trivy DB — `CVE-2026-162186`, `CVE-2026-162188`, `CVE-2026-162195` alongside the 3 existing `CVE-2026-128085` rows; GNM's Caddyfile configures no tracing or OTLP export pipeline).
 
 ## v1.4.0 image review
 

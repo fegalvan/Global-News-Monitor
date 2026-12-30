@@ -1,6 +1,6 @@
 # Global News Monitor API
 
-**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The v1.5.0 API adds a [headline sample](#headline-sample) and preserves [the v1.4 response fields](#v14-additions). See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.0`: it adds a [headline sample](#headline-sample) (`GET /briefing`) and preserves [the v1.4 response fields](#v14-additions). See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
 
 The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
@@ -150,7 +150,7 @@ threshold, and `healthy` otherwise. Freshness reports these states with HTTP 200
 when the database can be queried. The existing readiness route continues to
 use ingestion completion age and returns HTTP 503 when it is unready.
 
-**News coverage.** `inspected_records` counts the latest 20,000 retained
+**Coverage (`/coverage`).** `inspected_records` counts the latest 20,000 retained
 records matching the filters at most, ordered by time and then event ID.
 `truncated` indicates that another matching record exists, and
 `earliest_inspected` gives the record time of the oldest inspected row.

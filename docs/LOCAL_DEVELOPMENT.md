@@ -212,7 +212,7 @@ manual pass to fill those gaps:
 python -m src.pipeline.article_enrichment --end 2026-12-25T00:00:00+00:00 --lookback-hours 24 --max-slots 12
 ```
 
-For deployment and historical test results, see the [deployment guide](DEPLOYMENT.md) and [v1.1 validation](V1.1_VALIDATION.md).
+For deployment and historical test results, see the [deployment guide](DEPLOYMENT.md#v150-cutover-and-rollback) and [v1.5 validation](V1.5_VALIDATION.md#production-rollout).
 
 ## Local Docker rehearsal
 

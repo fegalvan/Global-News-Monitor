@@ -1,6 +1,6 @@
 # Global News Monitor technical walkthrough
 
-I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.4.0](V1.4_VALIDATION.md#production-rollout). I’ve kept the [v1.3 measurements](V1.3_PRODUCTION_VALIDATION.md) with the release where I measured them.
+I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.5.0](V1.5_VALIDATION.md#production-rollout). I’ve kept the [v1.3 measurements](V1.3_PRODUCTION_VALIDATION.md) with the release where I measured them.
 
 ## From an export to a dashboard row
 
@@ -197,16 +197,20 @@ address bar so a reload or shared link restores the same selection.
 analytics and the first page together, aborts obsolete
 requests, and resets the event cursor when selections change. On a failed
 refresh it retains the last successful result for the same selection and
-shows an error message. History, map, profile, and news coverage have
-independent loading and error states. The coverage request starts when
-someone scrolls to it or follows its dashboard link.
+shows an error message. History, map, profile, briefing headlines, and coverage have
+independent loading and error states. The initial page loads `/briefing`
+beside the map; the `/coverage` request starts when someone scrolls to it
+or follows its dashboard link.
 
 [`ActivityMap.tsx`](../frontend/src/ActivityMap.tsx) renders bundled Natural
-Earth boundaries in Leaflet and draws occupied cells on one canvas. The
-canvas sits above the geography and leaves pointer clicks available to
-the country boundaries. A coordinate-based lookup supplies the cell tooltip.
-Five fixed count bands use progressively brighter colors so the same count
-looks consistent across time windows and viewport sizes. Country
+Earth boundaries in Leaflet and draws occupied cells on one canvas in
+**Grid** mode, or fills country polygons from active filtered `/analytics`
+totals in **Countries** mode. The canvas sits above the geography and leaves
+pointer clicks available to the country boundaries. A coordinate-based lookup
+supplies the cell tooltip. Five fixed count bands use progressively brighter
+colors so the same count looks consistent across time windows and viewport
+sizes; unmatched or duplicated catalogue labels stay gray. Region quick-focus
+controls pan the map client-side without extra API calls. Country
 clicks resolve to a GDELT code only where the boundary name can be matched.
 [`mapGeometry.ts`](../frontend/src/mapGeometry.ts) unwraps polygons at the
 antimeridian to avoid lines across the entire map. The chart component uses
