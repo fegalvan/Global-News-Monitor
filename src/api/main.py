@@ -21,10 +21,10 @@ from src.main import (
     get_tension_payload,
 )
 
-app = FastAPI(title="Global News Monitor API", version="1.4.0")
+app = FastAPI(title="Global News Monitor API", version="1.5.0")
 app.include_router(dashboard_router)
 logger = logging.getLogger("uvicorn.error")
-TIMED_ROUTES = {"/analytics", "/events", "/history", "/map", "/country-profile", "/coverage", "/health/monitor"}
+TIMED_ROUTES = {"/analytics", "/events", "/history", "/map", "/country-profile", "/coverage", "/briefing", "/health/monitor"}
 
 
 @app.middleware("http")
