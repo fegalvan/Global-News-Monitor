@@ -4,11 +4,11 @@ import { feature } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import world110 from 'world-atlas/countries-110m.json'
-import { Maximize, X } from 'lucide-react'
-import { queryParams, type Country, type Filters, type MapData } from './api'
+import { ArrowUpRight, Filter, Maximize, X } from 'lucide-react'
+import { queryParams, type CellDetail, type Country, type EarthquakeFeed, type Filters, type MapData } from './api'
 import { useResource } from './useDashboard'
 import { countryBands, countryForShape } from './mapLayer'
-import { count } from './format'
+import { categoryColors, categoryLabel, count, sourceLink, utc } from './format'
 import { cellOrigin, mapPolygon } from './mapGeometry'
 import { labelAnchor, placeLabels, type Label } from './mapLabels'
 import { MapDataList } from './MapDataList'
@@ -93,13 +93,13 @@ const regions: { id: string; label: string; bounds: L.LatLngBoundsExpression }[]
   { id: 'africa', label: 'Africa', bounds: [[-36, -20], [37, 52]] },
 ]
 
-// Slightly translucent fills preserve crisp borders and coastlines underneath.
+// Sequential Cartographic Desk heat ramp — distinct from cyan UI chrome & selection stroke.
 const bands = [
-  { max: 1, color: '#3885a6', opacity: 0.68, label: '1' },
-  { max: 9, color: '#4cc4de', opacity: 0.72, label: '2–9' },
-  { max: 49, color: '#f0c45e', opacity: 0.74, label: '10–49' },
-  { max: 199, color: '#ef9a4e', opacity: 0.78, label: '50–199' },
-  { max: Infinity, color: '#d44237', opacity: 0.82, label: '200+' },
+  { max: 1, color: '#2f6f8f', opacity: 0.72, label: '1' },
+  { max: 9, color: '#3ca6b8', opacity: 0.74, label: '2–9' },
+  { max: 49, color: '#e3c05b', opacity: 0.76, label: '10–49' },
+  { max: 199, color: '#e58747', opacity: 0.80, label: '50–199' },
+  { max: Infinity, color: '#cc423a', opacity: 0.84, label: '200+' },
 ]
 
 type Props = {
@@ -112,11 +112,14 @@ type Props = {
   pending: boolean
   geolocated?: number
   refresh: number
+  resetKey?: number
+  resetViewToken?: number
+  onRegionChange?: (regionId: string) => void
 }
 
 type CellInspection = {
-  lat: number
-  lng: number
+  gridSouth: number
+  gridWest: number
   count: number
   size: number
   countryLabel?: string
@@ -134,12 +137,19 @@ function escapeCoord(value: number, axis: 'lat' | 'lon') {
   return `${Math.abs(value).toFixed(1)}°${hemi}`
 }
 
-export default function ActivityMap({ filters, countries, totals, truncated, activeCountry, onCountry, pending, geolocated, refresh }: Props) {
+export default function ActivityMap({
+  filters, countries, totals, truncated, activeCountry, onCountry,
+  pending, geolocated, refresh, resetKey = 0, resetViewToken = 0, onRegionChange,
+}: Props) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const geography = useRef<L.GeoJSON | null>(null)
   const borderOverlay = useRef<L.GeoJSON | null>(null)
   const highlightOverlay = useRef<L.GeoJSON | null>(null)
+  const symbolLayer = useRef<L.LayerGroup | null>(null)
+  const quakeLayer = useRef<L.LayerGroup | null>(null)
+  const overlayRenderer = useRef<L.SVG | null>(null)
+  const selectedCellRect = useRef<L.Rectangle | null>(null)
   const graticuleMajor = useRef<L.LayerGroup | null>(null)
   const graticuleMinor = useRef<L.LayerGroup | null>(null)
   const labelContainer = useRef<HTMLDivElement | null>(null)
@@ -166,11 +176,53 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
   const [zoomLevel, setZoomLevel] = useState(0)
   const [bounds, setBounds] = useState({ south: -90, west: -180, north: 90, east: 180 })
   const [byCountry, setByCountry] = useState(false)
+  const [showSymbols, setShowSymbols] = useState(false)
+  const [showQuakes, setShowQuakes] = useState(false)
   const [region, setRegion] = useState('global')
   const [inspected, setInspected] = useState<CellInspection | null>(null)
+  const cellDrawerRef = useRef<HTMLDivElement>(null)
 
   const viewport = useResource<MapData>(filters && !byCountry ? `/map?${queryParams(filters, bounds)}` : null, refresh)
   const data = viewport.data
+
+  const cellQueryPath = inspected && filters && !byCountry
+    ? `/map/cell?${queryParams(filters, {
+        grid_south: inspected.gridSouth,
+        grid_west: inspected.gridWest,
+        degrees: inspected.size,
+      })}`
+    : null
+  const cellDetail = useResource<CellDetail>(cellQueryPath, refresh)
+  const quakeFeed = useResource<EarthquakeFeed>(showQuakes ? '/observations/earthquakes' : null, refresh)
+
+  // Move keyboard focus into the cell drawer when opened and close on Escape.
+  useEffect(() => {
+    if (!inspected || byCountry) return
+    cellDrawerRef.current?.focus({ preventScroll: true })
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setInspected(null)
+    }
+    globalThis.addEventListener('keydown', onKeyDown)
+    return () => globalThis.removeEventListener('keydown', onKeyDown)
+  }, [inspected, byCountry])
+
+  // Clear stale cell inspections when filter scope changes.
+  const scopeKey = filters ? `${filters.start}|${filters.end}|${filters.country ?? ''}|${filters.category ?? ''}` : ''
+  useEffect(() => {
+    setInspected(null)
+  }, [scopeKey])
+
+  useEffect(() => {
+    onRegionChange?.(region)
+  }, [region, onRegionChange])
+
+  useEffect(() => {
+    if (!resetViewToken) return
+    worldView.current = true
+    setRegion('global')
+    setInspected(null)
+    map.current?.fitBounds(worldBounds, { padding: [12, 10], animate: false })
+  }, [resetViewToken])
 
   const mappedCodes = useMemo(() => {
     const mapped = new Set<string>()
@@ -188,6 +240,17 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
     }
     return mapByKey
   }, [data])
+
+  const countryCenters = useMemo(() => {
+    const centers = new Map<string, { lat: number; lon: number; name: string }>()
+    for (const anchor of atlas.anchors) {
+      const { target } = countryForShape(anchor.name, countries, totals)
+      if (target?.country_code && !centers.has(target.country_code)) {
+        centers.set(target.country_code, { lat: anchor.lat, lon: anchor.lon, name: target.country_name })
+      }
+    }
+    return centers
+  }, [atlas, countries, totals])
 
   useEffect(() => {
     lookupRef.current = {
@@ -233,10 +296,9 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
       const point = instance.latLngToContainerPoint([anchor.lat, anchor.lon])
       if (point.x < -30 || point.x > width + 30 || point.y < -15 || point.y > height + 15) continue
       const text = anchor.display.toUpperCase()
-      const estWidth = text.length * 6.4 + 6
+      const estWidth = text.length * 6.8 + 8
       candidates.push({ x: point.x, y: point.y, width: estWidth, text, selected })
     }
-    // Always evaluate selected country label first so it survives collision checks.
     candidates.sort((a, b) => Number(b.selected) - Number(a.selected))
     const placed = placeLabels(candidates, width, height)
     const fragment = document.createDocumentFragment()
@@ -272,13 +334,9 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
       const inside = lat >= state.bounds.south && lat <= state.bounds.north && lng >= state.bounds.west && lng <= state.bounds.east
       const key = `${cellOrigin(lat, -90, state.cellSize)}:${cellOrigin(lng, -180, state.cellSize)}`
       const cellCount = inside ? state.cellCounts.get(key) : undefined
-      if (cellCount) cellText = `${count(cellCount)} records · ${state.cellSize}° cell`
+      if (cellCount) cellText = `${count(cellCount)} records · ${state.cellSize}° cell · Click to inspect`
     }
     const parts = [countryText, cellText].filter(Boolean)
-    if (!state.byCountry && shapeName && countryText) {
-      const { target } = countryForShape(shapeName, state.countries, state.totals)
-      if (target) parts.push('Click to filter')
-    }
     if (parts.length) {
       tip.setLatLng(latlng).setContent(tooltip(parts.join(' · '))).addTo(instance)
     } else {
@@ -314,8 +372,11 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
     highlightPane.style.zIndex = '450'
     highlightPane.style.pointerEvents = 'none'
 
-    const graticuleRenderer = L.svg({ pane: 'graticulePane' })
+    const overlayPane = instance.createPane('dataOverlayPane')
+    overlayPane.style.zIndex = '455'
+    overlayRenderer.current = L.svg({ pane: 'dataOverlayPane' })
 
+    const graticuleRenderer = L.svg({ pane: 'graticulePane' })
     const majorGroup = L.layerGroup().addTo(instance)
     const minorGroup = L.layerGroup()
     graticuleMajor.current = majorGroup
@@ -366,6 +427,8 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
       pane: 'highlightPane',
       interactive: false,
     }).addTo(instance)
+    symbolLayer.current = L.layerGroup().addTo(instance)
+    quakeLayer.current = L.layerGroup().addTo(instance)
 
     const labelsHost = document.createElement('div')
     labelsHost.className = 'map-labels-layer'
@@ -427,7 +490,7 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
       const w = cellOrigin(lng, -180, state.cellSize)
       const cellCount = inside ? state.cellCounts.get(`${s}:${w}`) : undefined
       if (cellCount) {
-        setInspected({ lat: s, lng: w, count: cellCount, size: state.cellSize })
+        setInspected({ gridSouth: s, gridWest: w, count: cellCount, size: state.cellSize })
       } else {
         setInspected(null)
       }
@@ -462,6 +525,90 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
     border.addData(atlas.boundaries)
     renderLabels()
   }, [atlas, renderLabels])
+
+  // Highlight selected cell rectangle cleanly.
+  useEffect(() => {
+    const instance = map.current
+    selectedCellRect.current?.remove()
+    selectedCellRect.current = null
+    if (!instance || !inspected || byCountry) return
+    const rectBounds: L.LatLngBoundsExpression = [
+      [Math.max(inspected.gridSouth, bounds.south), Math.max(inspected.gridWest, bounds.west)],
+      [Math.min(inspected.gridSouth + inspected.size, bounds.north), Math.min(inspected.gridWest + inspected.size, bounds.east)],
+    ]
+    selectedCellRect.current = L.rectangle(rectBounds, {
+      pane: 'highlightPane',
+      interactive: false,
+      color: '#e8eef4',
+      weight: 2,
+      fillColor: '#5cc8e8',
+      fillOpacity: 0.16,
+    }).addTo(instance)
+  }, [inspected, bounds, byCountry])
+
+  // Optional proportional symbols for country totals (reveals small high-activity states).
+  useEffect(() => {
+    const layer = symbolLayer.current
+    if (!layer) return
+    layer.clearLayers()
+    if (!showSymbols || !totals?.length) return
+    const maxVal = Math.max(...totals.map((r) => r.count), 1)
+    for (const row of totals) {
+      if (!row.country_code || row.count <= 0) continue
+      const center = countryCenters.get(row.country_code)
+      if (!center) continue
+      const radius = Math.max(4, Math.min(22, 4 + 18 * Math.sqrt(row.count / maxVal)))
+      const marker = L.circleMarker([center.lat, center.lon], {
+        renderer: overlayRenderer.current ?? undefined,
+        pane: 'dataOverlayPane',
+        radius,
+        color: activeCountry === row.country_code ? '#e8eef4' : '#5cc8e8',
+        weight: activeCountry === row.country_code ? 2 : 1.2,
+        fillColor: '#5cc8e8',
+        fillOpacity: 0.24,
+      })
+      marker.bindTooltip(`${row.country_name} (${row.country_code}): ${count(row.count)} records (aggregate)`)
+      marker.on('click', () => onCountry(row.country_code!))
+      marker.addTo(layer)
+    }
+  }, [showSymbols, totals, countryCenters, activeCountry, onCountry])
+
+  // Optional independent USGS M4.5+ earthquakes observation layer (separate from GDELT!).
+  useEffect(() => {
+    const layer = quakeLayer.current
+    if (!layer) return
+    layer.clearLayers()
+    if (!showQuakes || !quakeFeed.data?.items.length) return
+    for (const q of quakeFeed.data.items) {
+      const mag = q.magnitude ?? 4.5
+      const radius = Math.max(4.5, Math.min(14, (mag - 3.5) * 3.5))
+      const marker = L.circleMarker([q.latitude, q.longitude], {
+        renderer: overlayRenderer.current ?? undefined,
+        pane: 'dataOverlayPane',
+        radius,
+        color: '#e5a94c',
+        weight: 1.6,
+        fillColor: '#e5a94c',
+        fillOpacity: 0.32,
+      })
+      const safeTitle = `${q.title}${q.time_utc ? ` · ${utc(q.time_utc)}` : ''} (USGS)`
+      marker.bindTooltip(safeTitle)
+      const pop = document.createElement('div')
+      pop.className = 'map-quake-popup'
+      const heading = document.createElement('strong')
+      heading.textContent = q.title
+      const meta = document.createElement('div')
+      meta.textContent = `${q.time_utc ? utc(q.time_utc) : 'Time unknown'}${q.status ? ` · ${q.status}` : ''}${q.depth_km !== null ? ` · ${q.depth_km.toFixed(1)} km deep` : ''}`
+      const anchor = document.createElement('a')
+      anchor.href = q.url
+      anchor.target = '_blank'
+      anchor.rel = 'noopener noreferrer'
+      anchor.textContent = 'View USGS event'
+      pop.append(heading, meta, anchor)
+      marker.bindPopup(pop)
+      marker.addTo(layer)
+    }
+  }, [showQuakes, quakeFeed.data])
 
   // Restyle interactive fills, persistent top borders, and active highlight.
   useEffect(() => {
@@ -498,12 +645,12 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
           if (selectedFeatures.length) {
             const selectedCollection: BoundaryCollection = { type: 'FeatureCollection', features: selectedFeatures }
             highlight.addData(selectedCollection)
-            highlight.setStyle({ fill: false, color: '#48c0d8', weight: 1.8, opacity: 1 })
+            highlight.setStyle({ fill: false, color: '#e8eef4', weight: 2, opacity: 1 })
           }
           L.geoJSON(shape.feature, {
             pane: 'highlightPane',
             interactive: false,
-            style: { fill: false, color: '#7ad6ea', weight: 1.5, opacity: 0.95 },
+            style: { fill: false, color: '#5cc8e8', weight: 1.5, opacity: 0.95 },
           }).eachLayer((l) => highlight.addLayer(l))
         }
       })
@@ -513,13 +660,16 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
         if (selectedFeatures.length) {
           const selectedCollection: BoundaryCollection = { type: 'FeatureCollection', features: selectedFeatures }
           highlight.addData(selectedCollection)
-          highlight.setStyle({ fill: false, color: '#48c0d8', weight: 1.8, opacity: 1 })
+          highlight.setStyle({ fill: false, color: '#e8eef4', weight: 2, opacity: 1 })
         }
       })
       if (target?.country_code) {
         const code = target.country_code
         shape.on('click', (event: L.LeafletMouseEvent) => {
           const state = lookupRef.current
+          // Keep Grid mode and Countries mode semantically distinct:
+          // Grid clicks inspect the cell (with explicit country filter button).
+          // Countries mode filters directly.
           if (!state.byCountry && state.cellCounts.size > 0) {
             const { lat, lng } = event.latlng
             const inside = lat >= state.bounds.south && lat <= state.bounds.north && lng >= state.bounds.west && lng <= state.bounds.east
@@ -527,7 +677,11 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
             const w = cellOrigin(lng, -180, state.cellSize)
             const cellCount = inside ? state.cellCounts.get(`${s}:${w}`) : undefined
             if (cellCount) {
-              setInspected({ lat: s, lng: w, count: cellCount, size: state.cellSize, countryLabel: target.country_name, countryCode: code })
+              setInspected({
+                gridSouth: s, gridWest: w, count: cellCount, size: state.cellSize,
+                countryLabel: target.country_name, countryCode: code,
+              })
+              return
             }
           }
           onCountry(code)
@@ -546,7 +700,7 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
     if (selectedFeatures.length) {
       const selectedCollection: BoundaryCollection = { type: 'FeatureCollection', features: selectedFeatures }
       highlight.addData(selectedCollection)
-      highlight.setStyle({ fill: false, color: '#48c0d8', weight: 1.8, opacity: 1 })
+      highlight.setStyle({ fill: false, color: '#e8eef4', weight: 2, opacity: 1 })
     }
     renderLabels()
   }, [atlas, countries, totals, byCountry, activeCountry, onCountry, zoomLevel, renderLabels, updateTooltip])
@@ -583,8 +737,8 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
         ])
         if (bottomRight.x < 0 || bottomRight.y < 0 || topLeft.x > width || topLeft.y > height) continue
         const band = bands.find(({ max }) => cell.count <= max)!
-        const cellWidth = Math.max(1.2, bottomRight.x - topLeft.x - 0.5)
-        const cellHeight = Math.max(1.2, bottomRight.y - topLeft.y - 0.5)
+        const cellWidth = Math.max(1.4, bottomRight.x - topLeft.x - 0.5)
+        const cellHeight = Math.max(1.4, bottomRight.y - topLeft.y - 0.5)
         context.fillStyle = band.color
         context.globalAlpha = band.opacity
         context.fillRect(topLeft.x, topLeft.y, cellWidth, cellHeight)
@@ -638,11 +792,17 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
     else map.current?.zoomOut()
   }
 
+  const inspectFromList = useCallback((gridSouth: number, gridWest: number, cellCount: number) => {
+    const size = data?.cell_degrees ?? 2
+    setByCountry(false)
+    setInspected({ gridSouth, gridWest, count: cellCount, size })
+  }, [data?.cell_degrees])
+
   return (
     <>
       <div className="map-toolbar">
         <div className="region-switch" role="group" aria-label="Zoom map to region">
-          <span className="region-label" aria-hidden="true">Zoom to</span>
+          <span className="region-label" aria-hidden="true">View</span>
           {regions.map(({ id, label, bounds: targetBounds }) => (
             <button type="button" key={id} aria-pressed={region === id}
               onClick={() => focusRegion(id, targetBounds)}>{label}</button>
@@ -651,6 +811,10 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
         <div className="map-layer-switch" role="group" aria-label="Map layer">
           <button type="button" aria-pressed={!byCountry} onClick={() => { setByCountry(false); setInspected(null) }}>Grid</button>
           <button type="button" aria-pressed={byCountry} onClick={() => { setByCountry(true); setInspected(null) }}>Countries</button>
+          <button type="button" aria-pressed={showSymbols} onClick={() => setShowSymbols((v) => !v)}
+            title="Show proportional country-total circles (aggregates, not exact pins)">Symbols</button>
+          <button type="button" aria-pressed={showQuakes} onClick={() => setShowQuakes((v) => !v)}
+            title="Overlay independent USGS M4.5+ earthquakes (past 24h)">Quakes</button>
         </div>
       </div>
       <div className="map-frame">
@@ -667,21 +831,79 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
           </div>
         )}
       </div>
+
       {inspected && !byCountry && (
-        <div className="map-selection-bar" role="status">
-          <span>
-            <strong>{count(inspected.count)} records</strong> in {inspected.size}° cell ({escapeCoord(inspected.lat, 'lat')}, {escapeCoord(inspected.lng, 'lon')})
-            {inspected.countryLabel && ` · ${inspected.countryLabel} (${inspected.countryCode})`}
-          </span>
-          <button type="button" aria-label="Dismiss cell readout" onClick={() => setInspected(null)}>
-            <X size={13} aria-hidden="true" />
-          </button>
+        <div ref={cellDrawerRef} tabIndex={-1} className="map-selection-drawer" role="region" aria-label="Selected grid cell details">
+          <div className="map-selection-bar">
+            <span>
+              <strong>{count(cellDetail.data?.count ?? inspected.count)} records</strong> in {inspected.size}° cell
+              ({escapeCoord(inspected.gridSouth, 'lat')}, {escapeCoord(inspected.gridWest, 'lon')})
+              {inspected.countryLabel && ` · ${inspected.countryLabel} (${inspected.countryCode})`}
+            </span>
+            <div className="map-selection-actions">
+              {inspected.countryCode && (
+                <button type="button" className="cell-filter-btn" onClick={() => onCountry(inspected.countryCode!)}>
+                  <Filter size={12} aria-hidden="true" /> Filter to {inspected.countryLabel}
+                </button>
+              )}
+              <button type="button" className="cell-close-btn" aria-label="Dismiss cell details" onClick={() => setInspected(null)}>
+                <X size={13} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+          {cellDetail.data ? (
+            <div className="cell-detail-body">
+              {cellDetail.data.category_counts.length > 0 && (
+                <div className="cell-categories">
+                  {cellDetail.data.category_counts.map((cat) => (
+                    <span key={cat.primary_category} className="cell-cat-pill">
+                      <i style={{ background: categoryColors[cat.primary_category] ?? '#5cc8e8' }} />
+                      {categoryLabel(cat.primary_category)} <strong>{count(cat.count)}</strong>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {cellDetail.data.rows.length > 0 ? (
+                <ul className="cell-records">
+                  {cellDetail.data.rows.map((row) => {
+                    const href = sourceLink(row.source_url)
+                    return (
+                      <li key={row.event_id}>
+                        <div className="cell-record-title">
+                          {href ? (
+                            <a href={href} target="_blank" rel="noopener noreferrer">
+                              <bdi>{row.title || row.event_label}</bdi> <ArrowUpRight size={12} aria-hidden="true" />
+                            </a>
+                          ) : <span>{row.title || row.event_label}</span>}
+                        </div>
+                        <small>
+                          {utc(row.event_time_utc)} · {categoryLabel(row.primary_category)} · {row.location_name || row.country_name}
+                          {' '}· GDELT {row.event_id}
+                        </small>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : <p className="cell-detail-note">No records returned for this cell under the current filters.</p>}
+              {cellDetail.data.count > cellDetail.data.rows.length && (
+                <p className="cell-detail-note">
+                  Showing newest {cellDetail.data.rows.length} of {count(cellDetail.data.count)} records in this cell. Cells can cross borders.
+                </p>
+              )}
+            </div>
+          ) : cellDetail.error ? (
+            <p className="cell-detail-note" role="alert">Cell details unavailable right now.</p>
+          ) : <p className="cell-detail-note" role="status">Loading records in cell…</p>}
         </div>
       )}
+
       <div className="map-footer">
         <div className="map-legend" aria-label="Event count legend">
           <span>Records per {byCountry ? 'country' : 'cell'}</span>
           {(byCountry ? countryBands : bands).map(({ color, label }) => <span key={label}><i style={{ background: color }} />{label}</span>)}
+          {showQuakes && (
+            <span className="legend-obs"><i className="legend-quake-dot" />USGS M4.5+ (independent)</span>
+          )}
         </div>
         {byCountry ? (
           <span>All records by country (incl. unlocated) · gray = no mapped total
@@ -690,10 +912,13 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
           <span>
             {data ? `${count(data.viewport_events)} in view${geolocated !== undefined ? ` of ${count(geolocated)} geolocated` : ''} · ${data.cell_degrees}° grid` : 'Geolocated records only'}
             {atlas.detail === '50m' ? ' · 1:50m boundaries' : atlasFailed ? ' · standard boundaries' : ''}
+            {showSymbols && ' · circles = country totals'}
           </span>
         )}
       </div>
-      <MapDataList data={data} totals={totals} mappedCodes={mappedCodes} truncated={truncated} onCountry={onCountry} />
+      <MapDataList data={data} countries={countries} totals={totals} activeCountry={activeCountry}
+        mappedCodes={mappedCodes} truncated={truncated} resetKey={resetKey}
+        onCountry={onCountry} onInspectCell={inspectFromList} />
     </>
   )
 }

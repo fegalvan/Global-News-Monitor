@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { groupRelatedHeadlines } from '../src/storyAnalysis.ts'
+import { groupRelatedHeadlines, latestHeadlines } from '../src/storyAnalysis.ts'
 
 const title = 'Lisbon council approves new river crossing after lengthy debate'
 const other = 'Osaka engineers reopen railway bridge after winter repairs'
@@ -15,6 +15,22 @@ function link(domain, headline = title, time = noon, path = '/article') {
     geographic_precision: 'unknown', location_name: null,
   })
 }
+
+test('Latest takes one link per host per round only within exact record-time ties', () => {
+  const a = link('a.org')
+  const a2 = link('www.A.org', title, '2026-12-01T13:00:00+01:00', '/second')
+  const a3 = link('a.org', title, noon, '/third')
+  const b = link('b.org')
+  const b2 = link('b.org', title, noon, '/second')
+  const c = link('local.a.org')
+  const newer = link('a.org', title, '2026-12-01T12:00:00.000001Z', '/new')
+  const older = link('d.org', title, '2026-12-01T11:59:59Z')
+  const input = Object.freeze([newer, a, a2, a3, b, b2, c, older])
+  const result = latestHeadlines(input)
+  assert.deepEqual(result, [newer, a, b, c, a2, b2, a3, older])
+  assert.ok(result.every(item => input.includes(item)))
+  assert.deepEqual(latestHeadlines([]), [])
+})
 
 test('returns original links in time order, with the range of their latest records in UTC', () => {
   const first = link('citypress.example', 'City Press | ' + title, '2026-12-01T12:30:00+01:00')
@@ -44,6 +60,19 @@ test('changed subject, direction, number, negation and development defeat high o
   for (const [a, b] of cases) {
     assert.deepEqual(groupRelatedHeadlines([link('a.example', a), link('b.example', b)]), [], b)
   }
+})
+
+test('numeric comparisons, spaced signs and ratios survive headline cleanup', () => {
+  const forecast = 'Regional bank predicts annual growth of '
+  for (const [a, b] of [['<5%', '>5%'], ['≤ 5%', '≥ 5%'], ['- 5%', '5%'], ['− 5%', '+ 5%'],
+    ['4/5', '4:5'], ['4 / 5', '4 : 5'], ['>USD 5', '<USD 5']]) {
+    assert.deepEqual(groupRelatedHeadlines([
+      link('a.example', forecast + a), link('b.example', forecast + b),
+    ]), [], a + ' and ' + b)
+  }
+  assert.equal(groupRelatedHeadlines([
+    link('a.example', forecast + '< 5%'), link('b.example', forecast + '<5%'),
+  ]).length, 1)
 })
 
 test('no grouping by shared coded fields, missing titles, repetitive or generic site text', () => {

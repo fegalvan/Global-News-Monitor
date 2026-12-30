@@ -239,6 +239,29 @@ Keep `web`, `api`, and `postgres` running for browsing; the scheduler and option
 
 For a fresh isolated Linux rehearsal, build the checked-in Dockerfiles, create separate local databases and roles, bind web ports to loopback, and verify the exact image and schema before running tests. Use the [deployment runbook](DEPLOYMENT.md#v13-enrichment-and-recovery) and [completed Linux rehearsal](V1.3_LINUX_VALIDATION.md) for the tested topology, permissions, migration-owner session and recovery evidence. Never use the same database for preview, integration tests and migration recovery tests.
 
+### GNM Docker crash course
+
+A quick mental model for what shows up in Docker Desktop:
+
+- **Image:** A read-only blueprint built from a Dockerfile (one for the Python backend, one for `web`, and one for `postgres`).
+- **Container:** A live process started from an image with its own command (`api` running Uvicorn is a container).
+- **Volume:** Persistent storage Docker keeps outside containers so data survives restarts (`postgres-data`, `caddy-data`, `caddy-config`).
+- **Compose:** The recipe (`compose.yaml`) that wires images, containers, volumes, ports, and env vars together with one command.
+
+**Why 1 backend image becomes 3 containers (and `web` is just 1):** `compose.yaml` reuses `global-news-monitor-backend` (`deploy/Dockerfile.api`) and just swaps the startup command: `api` serves FastAPI/Uvicorn requests, `scheduler` runs `scripts.run_scheduler` on a timer, and `article_enrichment` (optional `enrichment` profile) fetches article titles. Sharing one image keeps them smaller and stops Python dependencies from drifting. `web` (`deploy/Dockerfile.web`) needs only one container because Caddy serves the built React files and forwards `/api` requests in one process.
+
+| Area | Local Docker (`compose.yaml` / rehearsal) | Azure production (`deploy/compose.azure.yaml`) |
+| --- | --- | --- |
+| **Where Postgres lives** | `postgres` container with `postgres-data` volume | Separate managed PostgreSQL server (`postgres` moved to `embedded-db` profile) |
+| **Ports / HTTPS** | Loopback-only (`https://localhost:8445/` in rehearsal) with a local CA (`root.crt`) | Ports `80`/`443` via Caddy using `SITE_ADDRESS` (drops caps except `NET_BIND_SERVICE`) |
+| **Env / secrets** | Base file uses `POSTGRES_PASSWORD` (rehearsal override uses restricted roles) | Separate URLs per service: `GNM_READ_DATABASE_URL`, `GNM_WRITE_DATABASE_URL`, `GNM_ARTICLE_DATABASE_URL` |
+| **What runs continuously** | `web`, `api`, `postgres` (`scheduler` & `article_enrichment` optional for fixed data) | `web`, `api` (read-only FS, no migrate on boot), `scheduler`, plus `article_enrichment` |
+
+**Keeping Docker Desktop clean (3 safe commands):**
+1. `docker ps -a` — see what is running and what is stopped.
+2. `docker system df` — see how much disk space images, containers, volumes, and build cache use.
+3. `docker builder prune` — clear unused build cache safely (never add `--volumes` to a prune command unless you mean to delete stored databases).
+
 ## Checking the v1.5 briefing
 
 Use the existing frontend and API commands above. No additional environment variables, tables or model services are required. The map uses the bundled country boundaries. The three credited images ship with the frontend. To see headlines, select a retained period that also has article metadata. For a read-only restore, set a custom UTC range ending near its last successful export. A stale heartbeat is expected on an archive.
