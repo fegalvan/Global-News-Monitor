@@ -116,7 +116,7 @@ function CountryShares({ data, filters }: { data: History; filters: Filters }) {
               <td>
                 {rows.length > 1 && <span className="share-track" aria-hidden="true"><i style={{
                   left: points < 0 ? `${50 + 50 * points / max}%` : '50%',
-                  width: `${50 * Math.abs(points) / max}%`, background: points < 0 ? '#b55119' : 'var(--accent)',
+                  width: `${50 * Math.abs(points) / max}%`, background: points < 0 ? '#e06c65' : 'var(--accent)',
                 }} /></span>}
                 {points && Math.abs(points) < .01 ? (points > 0 ? '+<0.01' : '−<0.01') : signed(points, 2)}
               </td>

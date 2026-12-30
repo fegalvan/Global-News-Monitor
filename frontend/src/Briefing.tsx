@@ -91,13 +91,16 @@ export function Briefing({ filters, refresh, placeName, unavailable }: {
   const query = useResource<SourceCoverage>(filters ? '/briefing?' + queryParams(filters) : null, refresh + retry)
   return <section className="panel briefing" id="briefing" tabIndex={-1}>
     <div className="panel-heading">
-      <div><h2><Radio size={17} aria-hidden="true" /> Headlines</h2>
-        <p>{placeName} · {filters?.category ? categoryLabel(filters.category) : 'All categories'}</p></div>
+      <div>
+        <span className="panel-tag">Newest titled links</span>
+        <h2><Radio size={15} aria-hidden="true" /> Live Signal Feed</h2>
+        <p>{placeName} · {filters?.category ? categoryLabel(filters.category) : 'All categories'}</p>
+      </div>
       <a href="#coverage">All links <span aria-hidden="true">↓</span></a>
     </div>
     {query.data ? <Headlines key={filters && queryParams(filters)} data={query.data} /> : query.error || unavailable
-      ? <p className="panel-empty" role="alert">{query.error ? <>Headlines unavailable. <button className="text-button"
-          onClick={() => setRetry(retry + 1)}>Retry</button></> : 'Dashboard data unavailable.'}</p>
-      : <p className="panel-empty" role="status">Finding headlines…</p>}
+      ? <p className="panel-empty" role="alert">{query.error ? <>Signal feed unavailable. <button className="text-button"
+          onClick={() => setRetry(retry + 1)}>Retry</button></> : 'Monitor data unavailable.'}</p>
+      : <p className="panel-empty" role="status">Scanning titled links…</p>}
   </section>
 }

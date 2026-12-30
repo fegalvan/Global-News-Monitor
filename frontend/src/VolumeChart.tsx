@@ -13,23 +13,22 @@ export default function VolumeChart({ analytics, window, bucket, loading }: {
   const rows = activitySeries(analytics?.series ?? [], window, bucket, coverage)
   return (
     <section className="panel volume-panel">
-      <PanelHeading title="Reporting over time" subtitle={`Event records per complete ${bucket} · UTC`} />
+      <PanelHeading title="Activity Timeline" tag="Complete intervals only" subtitle={`Event records per complete ${bucket} · UTC`} />
       {rows.some((row) => row.count !== null) ? (
         <div className="volume-chart" role="region" aria-label={`Chart of event records per ${bucket}`}>
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <AreaChart data={rows} margin={{ left: 0, right: 14, top: 8, bottom: 0 }}>
-              <CartesianGrid vertical={false} stroke="#ccd2c7" strokeDasharray="3 4" />
+              <CartesianGrid vertical={false} stroke="#1f2d3c" strokeDasharray="3 4" />
               <XAxis dataKey="time" tickFormatter={(time) => (bucket === 'hour' ? hourLabel : dateLabel).format(time)}
-                minTickGap={24} tickLine={false} axisLine={false} tick={{ fill: '#4a615e', fontSize: 11 }} />
-              <YAxis width={44} allowDecimals={false} tickCount={4} tickFormatter={count}
-                axisLine={false} tickLine={false} tick={{ fill: '#4a615e', fontSize: 11 }} />
-              <Tooltip labelFormatter={(time) => utc(new Date(Number(time)).toISOString())}
+                minTickGap={24} tickLine={false} axisLine={false} tick={{ fill: '#7e95ac', fontSize: 10, fontFamily: 'ui-monospace, Consolas, monospace' }} />
+              <YAxis width={46} allowDecimals={false} tickCount={4} tickFormatter={count}
+                axisLine={false} tickLine={false} tick={{ fill: '#7e95ac', fontSize: 10, fontFamily: 'ui-monospace, Consolas, monospace' }} />
+              <Tooltip cursor={{ stroke: 'rgba(72, 192, 216, 0.35)', strokeWidth: 1 }} labelFormatter={(time) => utc(new Date(Number(time)).toISOString())}
                 formatter={(value) => [count(Number(value)), 'Event records']}
-                contentStyle={{ background: '#fffef9', color: '#192f30', border: '1px solid #405061', borderRadius: 4 }}
-                itemStyle={{ color: '#075b50' }} />
-              <Area type="linear" dataKey="count" stroke="#075b50" strokeWidth={2}
-                fill="#075b50" fillOpacity={0.17} isAnimationActive={false}
-                dot={{ r: 2.5, fill: '#075b50', strokeWidth: 0 }} />
+                contentStyle={{ background: '#0d1620', color: '#e6edf4', border: '1px solid #354a60', borderRadius: 2 }} />
+              <Area type="linear" dataKey="count" stroke="#48c0d8" strokeWidth={2}
+                fill="#48c0d8" fillOpacity={0.14} isAnimationActive={false}
+                dot={{ r: 2.2, fill: '#48c0d8', strokeWidth: 0 }} />
             </AreaChart>
           </ResponsiveContainer>
         </div>

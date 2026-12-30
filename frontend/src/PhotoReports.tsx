@@ -26,8 +26,13 @@ const reports = [
 
 export function PhotoReports() {
   return <section className="photo-reports" aria-labelledby="photo-title">
-    <h2 id="photo-title">Earth in pictures</h2>
-    <p>Selected NASA Earth Observatory reports · Separate from the filtered GDELT records</p>
+    <div className="photo-reports-head">
+      <div>
+        <span className="panel-tag">Separate imagery stream</span>
+        <h2 id="photo-title">Earth Observation Imagery</h2>
+      </div>
+      <p>Selected NASA Earth Observatory captures · Independent of filtered GDELT records</p>
+    </div>
     <div>{reports.map(report => <article key={report.path}>
       <img src={report.image} alt={report.alt} width="640" height="427" loading="lazy"
         onError={event => { event.currentTarget.hidden = true }} />

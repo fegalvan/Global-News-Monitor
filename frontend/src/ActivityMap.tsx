@@ -23,12 +23,20 @@ const boundaries: FeatureCollection<MultiPolygon, { name: string }> = {
   }),
 }
 const worldBounds = L.latLngBounds([-90, -180], [90, 180])
+const regions: { id: string; label: string; bounds: L.LatLngBoundsExpression }[] = [
+  { id: 'global', label: 'Global', bounds: [[-90, -180], [90, 180]] },
+  { id: 'americas', label: 'Americas', bounds: [[-56, -135], [70, -32]] },
+  { id: 'europe', label: 'Europe', bounds: [[35, -12], [71, 42]] },
+  { id: 'mena', label: 'MENA', bounds: [[12, -18], [43, 62]] },
+  { id: 'asia', label: 'Asia-Pac', bounds: [[-46, 60], [60, 178]] },
+  { id: 'africa', label: 'Africa', bounds: [[-36, -20], [37, 52]] },
+]
 const bands = [
-  { max: 1, color: '#66bfbd', opacity: 0.65, label: '1' },
-  { max: 9, color: '#6bdccd', opacity: 0.82, label: '2–9' },
-  { max: 49, color: '#ffe389', opacity: 1, label: '10–49' },
-  { max: 199, color: '#ffa34b', opacity: 1, label: '50–199' },
-  { max: Infinity, color: '#ff6946', opacity: 1, label: '200+' },
+  { max: 1, color: '#3a89a8', opacity: 1, label: '1' },
+  { max: 9, color: '#4cc4de', opacity: 1, label: '2–9' },
+  { max: 49, color: '#f0c45e', opacity: 1, label: '10–49' },
+  { max: 199, color: '#ef9a4e', opacity: 1, label: '50–199' },
+  { max: Infinity, color: '#c9382f', opacity: 1, label: '200+' },
 ]
 type Props = {
   filters: Filters | null
@@ -55,6 +63,7 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
   const worldView = useRef(true)
   const [bounds, setBounds] = useState({ south: -90, west: -180, north: 90, east: 180 })
   const [byCountry, setByCountry] = useState(false)
+  const [region, setRegion] = useState('global')
   const viewport = useResource<MapData>(filters && !byCountry ? `/map?${queryParams(filters, bounds)}` : null, refresh)
   const data = viewport.data
 
@@ -85,7 +94,7 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
       }, 180)
     })
     const graticule = L.layerGroup().addTo(instance)
-    const gridStyle = { color: '#467378', opacity: 0.6, weight: 1, dashArray: '2 7', interactive: false }
+    const gridStyle = { color: '#24384c', opacity: 0.82, weight: 1, dashArray: '2 6', interactive: false }
     for (const lat of [-60, -30, 0, 30, 60]) L.polyline([[lat, -180], [lat, 180]], gridStyle).addTo(graticule)
     for (const lon of [-120, -60, 0, 60, 120]) L.polyline([[-85, lon], [85, lon]], gridStyle).addTo(graticule)
 
@@ -117,9 +126,9 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
       const { target, value } = countryForShape(name, countries, totals)
       const selected = target?.country_code === activeCountry
       const fillColor = byCountry
-        ? (value ? countryBands.find(band => value <= band.max)!.color : '#305259')
-        : selected ? '#387c76' : '#305259'
-      const color = selected ? '#ffffff' : byCountry ? '#173f42' : '#648182'
+        ? (value ? countryBands.find(band => value <= band.max)!.color : '#1c2d3d')
+        : selected ? '#235a72' : '#1c2d3d'
+      const color = selected ? '#48c0d8' : byCountry ? '#0c151f' : '#3a556e'
       const weight = selected ? 1.8 : 0.7
       shape.setStyle({ color, fillColor, fillOpacity: 1, weight })
       shape.unbindTooltip()
@@ -131,7 +140,7 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
       if (target?.country_code) {
         const code = target.country_code
         shape.on('click', () => onCountry(code))
-        shape.on('mouseover', () => shape.setStyle({ color: '#ffedbd', weight: 1.8 }))
+        shape.on('mouseover', () => shape.setStyle({ color: '#7ad6ea', weight: 1.6 }))
         shape.on('mouseout', () => shape.setStyle({ color, weight }))
       }
     })
@@ -209,7 +218,19 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
 
   function returnToWorld() {
     worldView.current = true
+    setRegion('global')
     map.current?.fitBounds(worldBounds, { padding: [12, 10], animate: false })
+  }
+
+  function focusRegion(id: string, targetBounds: L.LatLngBoundsExpression) {
+    setRegion(id)
+    if (id === 'global') {
+      worldView.current = true
+      map.current?.fitBounds(worldBounds, { padding: [12, 10], animate: false })
+      return
+    }
+    worldView.current = false
+    map.current?.fitBounds(targetBounds, { padding: [10, 10], animate: false })
   }
 
   function zoom(direction: 1 | -1) {
@@ -219,9 +240,17 @@ export default function ActivityMap({ filters, countries, totals, truncated, act
   }
   return (
     <>
-      <div className="map-layer-switch" role="group" aria-label="Map layer">
-        <button type="button" aria-pressed={!byCountry} onClick={() => setByCountry(false)}>Grid</button>
-        <button type="button" aria-pressed={byCountry} onClick={() => setByCountry(true)}>Countries</button>
+      <div className="map-toolbar">
+        <div className="region-switch" role="group" aria-label="Focus map region">
+          {regions.map(({ id, label, bounds: targetBounds }) => (
+            <button type="button" key={id} aria-pressed={region === id}
+              onClick={() => focusRegion(id, targetBounds)}>{label}</button>
+          ))}
+        </div>
+        <div className="map-layer-switch" role="group" aria-label="Map layer">
+          <button type="button" aria-pressed={!byCountry} onClick={() => setByCountry(false)}>Grid</button>
+          <button type="button" aria-pressed={byCountry} onClick={() => setByCountry(true)}>Countries</button>
+        </div>
       </div>
       <div className="map-frame">
         <div className="leaflet-host" ref={container} role="region" aria-label="Interactive world map of GDELT event activity" />

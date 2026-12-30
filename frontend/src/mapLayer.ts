@@ -31,9 +31,9 @@ export function countryForShape(name: string, countries: Country[], totals?: Cou
 }
 
 export const countryBands = [
-  { max: 9, color: '#477b80', label: '1–9' },
-  { max: 99, color: '#60b7ac', label: '10–99' },
-  { max: 999, color: '#f0d582', label: '100–999' },
-  { max: 4999, color: '#f59a51', label: '1k–4,999' },
-  { max: Infinity, color: '#e75b3d', label: '5k+' },
+  { max: 9, color: '#2d6d8c', label: '1–9' },
+  { max: 99, color: '#3e9ab8', label: '10–99' },
+  { max: 999, color: '#58c4d9', label: '100–999' },
+  { max: 4999, color: '#e0a94c', label: '1k–4,999' },
+  { max: Infinity, color: '#df5c53', label: '5k+' },
 ]

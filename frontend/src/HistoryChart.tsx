@@ -15,13 +15,13 @@ export default function HistoryChart({ daily, filters, boundary }: {
       {hasDays && <div>
         <ResponsiveContainer width="100%" height={175}>
           <ComposedChart data={data} margin={{ top: 8, right: 10, bottom: 4, left: 4 }}>
-            <CartesianGrid stroke="#ccd2c7" vertical={false} />
-            <XAxis dataKey="date" minTickGap={22} tick={{ fill: '#4a615e', fontSize: 10 }} />
-            <YAxis width={53} tick={{ fill: '#4a615e', fontSize: 10 }} allowDecimals={false} tickFormatter={count} />
-            <Tooltip contentStyle={{ backgroundColor: '#fffef9', borderColor: '#899d93' }}
-              labelStyle={{ color: '#192f30' }} formatter={(value) => count(Number(value))} />
-            <Bar dataKey="count" name="Event records" fill="#075b50" minPointSize={(value) => (value === 0 ? 2 : 0)} isAnimationActive={false} />
-            <Line dataKey="rolling_average" name="Seven-day average" stroke="#bd531b"
+            <CartesianGrid stroke="#1f2d3c" vertical={false} />
+            <XAxis dataKey="date" minTickGap={22} axisLine={false} tickLine={false} tick={{ fill: '#7e95ac', fontSize: 10, fontFamily: 'ui-monospace, Consolas, monospace' }} />
+            <YAxis width={53} axisLine={false} tickLine={false} tick={{ fill: '#7e95ac', fontSize: 10, fontFamily: 'ui-monospace, Consolas, monospace' }} allowDecimals={false} tickFormatter={count} />
+            <Tooltip cursor={{ fill: 'rgba(72, 192, 216, 0.08)' }} contentStyle={{ background: '#0d1620', border: '1px solid #354a60', borderRadius: 2 }}
+              labelStyle={{ color: '#e6edf4' }} formatter={(value) => count(Number(value))} />
+            <Bar dataKey="count" name="Event records" fill="#3da7c2" minPointSize={(value) => (value === 0 ? 2 : 0)} isAnimationActive={false} />
+            <Line dataKey="rolling_average" name="Seven-day average" stroke="#e5a94c"
               strokeWidth={2} dot={false} connectNulls={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
