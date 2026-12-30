@@ -55,3 +55,20 @@ def test_shares_guard_both_totals_and_allow_new_and_disappearing_countries():
     assert country_shares([new, old, small], "FR")["rows"] == []
     tied = [dict(new, country_code=code) for code in ("US", "CA", "FR", "UK", "MX", "VM")]
     assert len(country_shares(tied + [dict(old, country_code="")], None)["rows"]) == 5
+
+
+def test_shares_resolve_guinea_and_slovakia_codes():
+    rows = [
+        {"country_code": "GV", "previous": 20, "current": 40},
+        {"country_code": "EK", "previous": 20, "current": 20},
+        {"country_code": "LO", "previous": 30, "current": 20},
+        {"country_code": "EZ", "previous": 30, "current": 20},
+    ]
+    result = country_shares(rows, None)
+    names = {row["country_code"]: row["country_name"] for row in result["rows"]}
+    assert names == {
+        "GV": "Guinea",
+        "EK": "Equatorial Guinea",
+        "LO": "Slovakia",
+        "EZ": "Czech Republic",
+    }

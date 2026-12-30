@@ -1239,3 +1239,209 @@ def test_archived_rule_boundary_preserves_world_totals_but_withholds_category_ch
     assert "country_shares" not in filtered["comparison_24h"]
     assert "country_shares" in overall["comparison_24h"]
     assert filtered["daily"][-1]["count"] == 0 and filtered["daily"][-2]["count"] is None
+
+
+def test_mixed_stored_labels_resolve_by_fips_code_without_rewriting_rows(dashboard_client, pg_connection):
+    from src.ingestion.repository import fetch_event_stats, fetch_recent_normalized_events
+
+    start = datetime(2026, 3, 15, 0, 0, tzinfo=timezone.utc)
+    end = start + timedelta(hours=3)
+    run_id = uuid4()
+    insert_ingestion_run(pg_connection, run_id=run_id, trigger_mode="manual", status="started")
+    base = _build_event(run_id, "unused")
+
+    # Realistic mixed legacy and canonical labels stored for the same FIPS code.
+    specs = [
+        ("gv-old", "GV", "Equatorial Guinea", start + timedelta(hours=1), "Conakry", "https://gv-old.example/a"),
+        ("gv-new", "GV", "Guinea", start + timedelta(hours=1, minutes=10), "Kankan", "https://gv-new.example/b"),
+        ("gv-edge", "GV", "Equatorial Guinea", start + timedelta(minutes=20), "Labe", "https://gv-edge.example/c"),
+        ("ek-cur", "EK", "Equatorial Guinea", start + timedelta(hours=1, minutes=5), "Malabo", "https://ek.example/d"),
+        ("lo-old", "LO", "Czechoslovakia", start + timedelta(hours=1, minutes=15), "Bratislava", "https://lo-old.example/e"),
+        ("lo-new", "LO", "Slovakia", start + timedelta(hours=1, minutes=20), "Kosice", "https://lo-new.example/f"),
+        ("ez-cur", "EZ", "Czech Republic", start + timedelta(hours=1, minutes=25), "Prague", "https://ez.example/g"),
+    ]
+    rows = [
+        dict(
+            base,
+            dedupe_key=key,
+            global_event_id=index + 1000,
+            action_geo_country_code=code,
+            country_name=label,
+            action_geo_full_name=city,
+            event_time_utc=stamp,
+            raw_payload={
+                "EventCode": "190",
+                "ActionGeo_CountryCode": code,
+                "SOURCEURL": url,
+            },
+        )
+        for index, (key, code, label, stamp, city, url) in enumerate(specs)
+    ]
+    insert_raw_and_normalized_batch(pg_connection, rows)
+    pg_connection.execute(
+        """
+        INSERT INTO article_metadata (url_key, url, title, language, metadata_slot, event_export)
+        SELECT md5(url), url, 'Geo headline', 'eng', %s, %s FROM unnest(%s::text[]) url
+        """,
+        (start, start, [spec[5] for spec in specs]),
+    )
+
+    # /countries catalog keeps all four codes distinct with canonical names.
+    catalog = {
+        row["country_code"]: row["country_name"]
+        for row in dashboard_client.get("/countries").json()["rows"]
+    }
+    assert {code: catalog[code] for code in ("GV", "EK", "LO", "EZ")} == {
+        "GV": "Guinea",
+        "EK": "Equatorial Guinea",
+        "LO": "Slovakia",
+        "EZ": "Czech Republic",
+    }
+
+    # /analytics consolidates mixed old/new rollup + partial-hour edge rows by code.
+    window = {"start": (start + timedelta(minutes=15)).isoformat(), "end": end.isoformat()}
+    analytics = dashboard_client.get("/analytics", params=window).json()
+    assert analytics["summary"]["total_events"] == 7
+    assert analytics["summary"]["countries_with_events"] == 4
+    assert analytics["country_counts"] == [
+        {"country_code": "GV", "country_name": "Guinea", "count": 3},
+        {"country_code": "LO", "country_name": "Slovakia", "count": 2},
+        {"country_code": "EK", "country_name": "Equatorial Guinea", "count": 1},
+        {"country_code": "EZ", "country_name": "Czech Republic", "count": 1},
+    ]
+    assert analytics["country_counts_truncated"] is False
+
+    # /events resolves labels by code while preserving raw identifiers and original codes.
+    events = dashboard_client.get("/events", params=window).json()["rows"]
+    assert {row["global_event_id"]: (row["country_code"], row["country_name"], row["original_country_code"], row["country_status"])
+            for row in events} == {
+        1000: ("GV", "Guinea", "GV", "mapped"),
+        1001: ("GV", "Guinea", "GV", "mapped"),
+        1002: ("GV", "Guinea", "GV", "mapped"),
+        1003: ("EK", "Equatorial Guinea", "EK", "mapped"),
+        1004: ("LO", "Slovakia", "LO", "mapped"),
+        1005: ("LO", "Slovakia", "LO", "mapped"),
+        1006: ("EZ", "Czech Republic", "EZ", "mapped"),
+    }
+    assert [row["country_name"] for row in dashboard_client.get("/events", params={**window, "country": "GV"}).json()["rows"]] == ["Guinea"] * 3
+    assert [row["country_name"] for row in dashboard_client.get("/events", params={**window, "country": "EK"}).json()["rows"]] == ["Equatorial Guinea"]
+    assert [row["country_name"] for row in dashboard_client.get("/events", params={**window, "country": "LO"}).json()["rows"]] == ["Slovakia"] * 2
+    assert [row["country_name"] for row in dashboard_client.get("/events", params={**window, "country": "EZ"}).json()["rows"]] == ["Czech Republic"]
+
+    # /country-profile groups by code across mixed labels and never leaks pairs.
+    for code, expected_name, expected_locations in [
+        ("GV", "Guinea", {"Conakry", "Kankan", "Labe"}),
+        ("EK", "Equatorial Guinea", {"Malabo"}),
+        ("LO", "Slovakia", {"Bratislava", "Kosice"}),
+        ("EZ", "Czech Republic", {"Prague"}),
+    ]:
+        profile = dashboard_client.get("/country-profile", params={**window, "country": code}).json()
+        assert profile["country_code"] == code
+        assert profile["country_name"] == expected_name
+        assert {item["label"] for item in profile["locations"]} == expected_locations
+
+    # /coverage and /briefing resolve stale labels without adding unexpected country_code keys.
+    for path in ("/coverage", "/briefing"):
+        articles = dashboard_client.get(path, params=window).json()["articles"]
+        by_url = {article["url"]: article for article in articles}
+        assert by_url["https://gv-old.example/a"]["country_name"] == "Guinea"
+        assert by_url["https://gv-new.example/b"]["country_name"] == "Guinea"
+        assert by_url["https://ek.example/d"]["country_name"] == "Equatorial Guinea"
+        assert by_url["https://lo-old.example/e"]["country_name"] == "Slovakia"
+        assert by_url["https://lo-new.example/f"]["country_name"] == "Slovakia"
+        assert by_url["https://ez.example/g"]["country_name"] == "Czech Republic"
+        assert all("country_code" not in article for article in articles)
+
+    # /spikes consolidates mixed old/new GV baseline+recent rows and separates EK (same for LO vs EZ).
+    spike_rows = []
+    for days_before, count in ((0, 10), (1, 2), (2, 2)):
+        for index in range(count):
+            stamp = start - timedelta(days=days_before) + timedelta(minutes=index)
+            gv_label = "Equatorial Guinea" if index % 2 == 0 else "Guinea"
+            lo_label = "Czechoslovakia" if index % 2 == 0 else "Slovakia"
+            spike_rows.append(dict(base, dedupe_key=f"sp-gv-{days_before}-{index}", primary_category="economics",
+                                   action_geo_country_code="GV", country_name=gv_label, event_time_utc=stamp,
+                                   raw_payload={"EventCode": "190", "ActionGeo_CountryCode": "GV"}))
+            spike_rows.append(dict(base, dedupe_key=f"sp-lo-{days_before}-{index}", primary_category="economics",
+                                   action_geo_country_code="LO", country_name=lo_label, event_time_utc=stamp,
+                                   raw_payload={"EventCode": "190", "ActionGeo_CountryCode": "LO"}))
+    # EK and EZ have 6 recent rows each: if the 5 stale GV/LO rows leaked, they would hit 11 and appear as spikes.
+    for days_before, count in ((0, 6), (1, 2), (2, 2)):
+        for index in range(count):
+            stamp = start - timedelta(days=days_before) + timedelta(minutes=index)
+            spike_rows.append(dict(base, dedupe_key=f"sp-ek-{days_before}-{index}", primary_category="economics",
+                                   action_geo_country_code="EK", country_name="Equatorial Guinea", event_time_utc=stamp,
+                                   raw_payload={"EventCode": "190", "ActionGeo_CountryCode": "EK"}))
+            spike_rows.append(dict(base, dedupe_key=f"sp-ez-{days_before}-{index}", primary_category="economics",
+                                   action_geo_country_code="EZ", country_name="Czech Republic", event_time_utc=stamp,
+                                   raw_payload={"EventCode": "190", "ActionGeo_CountryCode": "EZ"}))
+    insert_raw_and_normalized_batch(pg_connection, spike_rows)
+    spikes = dashboard_client.get("/spikes", params={"start": start.isoformat(), "end": end.isoformat(), "category": "economics"}).json()["rows"]
+    assert {row["country_name"]: (row["recent_count"], row["baseline_avg"]) for row in spikes} == {
+        "Guinea": (10, 2),
+        "Slovakia": (10, 2),
+    }
+
+    # /history country_shares sums mixed old/new rollups by code and preserves totals.
+    hist_end = datetime(2026, 3, 15, 2, 0, tzinfo=timezone.utc)
+    hist_split = hist_end - timedelta(days=1)
+    hist_prev = hist_end - timedelta(days=2)
+    pg_connection.execute("""
+        INSERT INTO event_history_coverage
+        SELECT stamp FROM generate_series(%s::timestamptz, %s::timestamptz - interval '15 minutes', interval '15 minutes') stamp
+    """, (hist_prev, hist_end))
+    pg_connection.execute("""
+        INSERT INTO event_hourly_counts (hour_utc, country_code, country_name, primary_category, live_count, live_geolocated, historical_count)
+        VALUES
+            (%s, 'GV', 'Equatorial Guinea', 'politics', 10, 0, 10),
+            (%s, 'GV', 'Guinea',            'politics', 15, 0, 15),
+            (%s, 'EK', 'Equatorial Guinea', 'politics', 20, 0, 20),
+            (%s, 'LO', 'Czechoslovakia',    'politics', 12, 0, 12),
+            (%s, 'LO', 'Slovakia',          'politics', 13, 0, 13),
+            (%s, 'EZ', 'Czech Republic',    'politics', 20, 0, 20),
+            (%s, 'GV', 'Equatorial Guinea', 'politics', 20, 0, 20),
+            (%s, 'EK', 'Equatorial Guinea', 'politics', 20, 0, 20),
+            (%s, 'LO', 'Czechoslovakia',    'politics', 20, 0, 20),
+            (%s, 'EZ', 'Czech Republic',    'politics', 20, 0, 20)
+    """, (hist_split, hist_split, hist_split, hist_split, hist_split, hist_split, hist_prev, hist_prev, hist_prev, hist_prev))
+    shares = dashboard_client.get("/history", params={"end": hist_end.isoformat(), "category": "politics"}).json()["comparison_24h"]["country_shares"]
+    assert shares["current_total"] == 90 and shares["previous_total"] == 80
+    assert {row["country_code"]: (row["country_name"], row["previous"], row["current"]) for row in shares["rows"]} == {
+        "GV": ("Guinea", 20, 25),
+        "EK": ("Equatorial Guinea", 20, 20),
+        "LO": ("Slovakia", 20, 25),
+        "EZ": ("Czech Republic", 20, 20),
+    }
+
+    # Stored raw and normalized rows keep their original stale labels untouched.
+    stored = pg_connection.execute("""
+        SELECT r.dedupe_key, r.action_geo_country_code, n.country_code, n.country_name
+        FROM raw_events r JOIN normalized_events n ON n.raw_event_id = r.id
+        WHERE r.dedupe_key IN ('gv-old', 'lo-old') ORDER BY r.dedupe_key
+    """).fetchall()
+    assert stored == [
+        {"dedupe_key": "gv-old", "action_geo_country_code": "GV", "country_code": "GV", "country_name": "Equatorial Guinea"},
+        {"dedupe_key": "lo-old", "action_geo_country_code": "LO", "country_code": "LO", "country_name": "Czechoslovakia"},
+    ]
+
+    # Direct repository helpers resolve labels consistently on live-window rows.
+    with pg_connection.transaction(force_rollback=True):
+        now = datetime.now(timezone.utc)
+        insert_raw_and_normalized_batch(pg_connection, [
+            dict(base, dedupe_key="stats-gv-old", action_geo_country_code="GV", country_name="Equatorial Guinea", event_time_utc=now),
+            dict(base, dedupe_key="stats-gv-new", action_geo_country_code="GV", country_name="Guinea", event_time_utc=now),
+            dict(base, dedupe_key="stats-ek", action_geo_country_code="EK", country_name="Equatorial Guinea", event_time_utc=now),
+            dict(base, dedupe_key="stats-lo-old", action_geo_country_code="LO", country_name="Czechoslovakia", event_time_utc=now),
+        ])
+        recent = fetch_recent_normalized_events(pg_connection, limit=4)
+        assert {row["country_code"]: row["country_name"] for row in recent} == {
+            "GV": "Guinea",
+            "EK": "Equatorial Guinea",
+            "LO": "Slovakia",
+        }
+        stats = fetch_event_stats(pg_connection, hours=1)
+        assert stats["top_countries"] == [
+            {"country_name": "Guinea", "count": 2},
+            {"country_name": "Equatorial Guinea", "count": 1},
+            {"country_name": "Slovakia", "count": 1},
+        ]
