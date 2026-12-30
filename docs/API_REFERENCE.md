@@ -2,7 +2,7 @@
 
 **How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.1`: it adds a [headline sample](#headline-sample) (`GET /briefing`), [read-time country name resolution](#country-name-mapping), and clamps future comparison windows to the latest elapsed UTC hour. See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
 
-The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
+The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`. In v1.5.2, the API reports `1.5.2` and adds cell inspection (`GET /map/cell`), opt-in `include_geography=true` on `GET /briefing`, and cached public observation routes (`GET /observations/weather`, `GET /observations/earthquakes`, `GET /observations/earth-image`, and `GET /observations/earth-image/file`).
 
 ## API Endpoints
 
@@ -34,10 +34,15 @@ classification labels and source links as references to the reporting used by GD
 | `GET /events` | Shared filters, `limit` (1–200, default 50), `before_time` and `before_id` | `filters`, `limit`, `rows`, `next_cursor` |
 | `GET /analytics` | Shared filters, `bucket=hour\|day` (default `hour`), `include_map=false` to skip the legacy grid | `filters`, `bucket`, `summary`, `series`, `coverage`, `country_counts`, `country_counts_truncated`, `category_counts`, `map`, `checked_at_utc` |
 | `GET /map` | Shared filters plus optional `south`, `west`, `north`, `east` | All matched coordinates in the viewport grouped into a bounded grid |
+| `GET /map/cell` | Shared filters, `grid_south`, `grid_west`, `degrees` (`0.25`, `0.5`, `1`, or `2`), and viewport bounds | Total count, category counts, and up to 8 newest records in that cell (with GKG titles when retained) from one read snapshot |
+| `GET /observations/weather` | None (fixed 8-airport NOAA METAR request, 15-min cache) | `checked_at`, `stale`, `source_url`, and station temperatures with `obsTime` UTC |
+| `GET /observations/earthquakes` | None (fixed USGS M4.5+ 24h GeoJSON feed, 5-min cache) | `checked_at`, `stale`, `source_url`, and up to 25 newest events with official USGS links |
+| `GET /observations/earth-image` | None (fixed NASA EPIC natural metadata, 6-h cache) | `checked_at`, `stale`, `image_id`, metadata `captured_at` UTC, credit, and same-origin `image_url` |
+| `GET /observations/earth-image/file` | None | Cached NASA EPIC JPEG thumbnail served same-origin with `nosniff` |
 | `GET /countries` | None | Static catalogue of FIPS event geography codes |
 | `GET /country-profile` | Shared filters with a required mapped `country`, `include_sources=false` to skip domain counts | Leading location names and, by default, source domains by record count |
 | `GET /history` | Shared country and category filters and selected end | Coverage, matched comparisons, category changes, daily trend, and anomaly status |
-| `GET /briefing` | Shared time, `country`, and `category` filters (`domain`, `order`, `page`, `q` ignored) | Up to 240 titled URLs in descending order of latest record time |
+| `GET /briefing` | Shared time, `country`, and `category` filters, optional `include_geography=true` (`domain`, `order`, `page`, `q` ignored) | Up to 240 titled URLs in descending order of latest record time (`country_code` omitted unless `include_geography=true`) |
 | `GET /coverage` | Shared filters, optional source `domain`, `order=recent` (default) or `varied`, v1.3 optional `q` and `page` | Counts, up to eight leading domains, and up to 12 original links per page |
 | `GET /health/monitor` | None | Scheduler heartbeat, freshness, and overdue export slots |
 | `GET /freshness` | `max_age_minutes` (1–1440, default 60) | Source, ingestion, and event timestamps plus a status |

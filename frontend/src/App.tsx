@@ -1,6 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Activity, ChartNoAxesColumn, CircleAlert, Globe2, List, MapPin, Newspaper, Radio, RefreshCw } from 'lucide-react'
+import { Activity, ChartNoAxesColumn, CircleAlert, Globe2, List, MapPin, Newspaper, Radio, RefreshCw, Search, X } from 'lucide-react'
 import { queryParams, type Bucket, type History, type Window } from './api'
 import { categoryLabel, categories, count, coverageTotals, customWindow, freshnessStatus, isWeekly, liveWindow, percentage, readSelection, utc } from './format'
 import { CategoryChart, CountryChart, EventFeed, PanelHeading } from './Panels'
@@ -21,6 +21,20 @@ const screens = [
   { id: 'events', label: 'Records', icon: List },
 ]
 
+function buildSelectionUrl(country: string, category: string, mode: string, custom: Window | null, keepHeadline = true) {
+  const url = new URL(location.href)
+  const params = {
+    country, category, days: mode === '7' ? '7' : '',
+    start: mode === 'custom' ? custom?.start : '', end: mode === 'custom' ? custom?.end : '',
+  }
+  for (const [key, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(key, value)
+    else url.searchParams.delete(key)
+  }
+  if (!keepHeadline) url.searchParams.delete('headline')
+  return url
+}
+
 export default function App() {
   const [navigation, setNavigation] = useState(() => location.hash.slice(1) || 'overview')
   const [initial] = useState(() => readSelection(new URLSearchParams(location.search)))
@@ -32,13 +46,23 @@ export default function App() {
   const [customOpen, setCustomOpen] = useState(false)
   const [rangeError, setRangeError] = useState(false)
   const [refresh, setRefresh] = useState(0)
-  const [profileFocus, setProfileFocus] = useState(0)
+  const [resetKey, setResetKey] = useState(0)
+  const [countryQuery, setCountryQuery] = useState('')
+  const [headlineJump, setHeadlineJump] = useState('')
+  const [mobileHeroTab, setMobileHeroTab] = useState<'map' | 'feed'>('map')
+  const [viewRegion, setViewRegion] = useState('global')
   const [clockUtc, setClockUtc] = useState(() => new Date().toISOString().slice(11, 19) + ' UTC')
+  const [mapResetToken, setMapResetToken] = useState(0)
+  const [headlineJumpToken, setHeadlineJumpToken] = useState<{ text: string; id: number } | null>(null)
+  const isPopping = useRef(false)
+  const hasMounted = useRef(false)
   const freshness = useFreshness(refresh)
+
   useEffect(() => {
     const timer = globalThis.setInterval(() => setClockUtc(new Date().toISOString().slice(11, 19) + ' UTC'), 1000)
     return () => globalThis.clearInterval(timer)
   }, [])
+
   const exportTime = mode === 'custom' ? null : freshness.data?.latest_export_time_utc ?? null
   const window = useMemo(
     () => mode === 'custom' && custom ? custom : liveWindow(mode === '7' ? 7 : 1, exportTime),
@@ -56,22 +80,21 @@ export default function App() {
     (a, b) => Number(b.country_code === 'US') - Number(a.country_code === 'US')
       || a.country_name.localeCompare(b.country_name) || a.country_code!.localeCompare(b.country_code!),
   ), [board.countries])
-  const toggleCountry = useCallback((code: string) => setCountry((previous) => previous === code ? '' : code), [])
+  const toggleCountry = useCallback((code: string) => {
+    setCountry((previous) => previous === code ? '' : code)
+  }, [])
   const openCountry = useCallback((code: string) => {
+    // Update scope in place without jumping scroll away from the map.
     setCountry(code)
-    setProfileFocus((current) => current + 1)
   }, [])
   const toggleCategory = (code: string) => setCategory((previous) => previous === code ? '' : code)
   const countryName = countries.find((row) => row.country_code === country)?.country_name ?? country
 
   useEffect(() => {
-    if (profileFocus) document.getElementById('country-profile')?.focus()
-  }, [profileFocus])
-
-  useEffect(() => {
     const updateNavigation = () => setNavigation(location.hash.slice(1) || 'overview')
     const restoreSelection = () => {
       updateNavigation()
+      isPopping.current = true
       const saved = readSelection(new URLSearchParams(location.search))
       setCountry(saved.country)
       setCategory(saved.category)
@@ -93,8 +116,6 @@ export default function App() {
     const section = location.hash && document.getElementById(navigation)
     const main = document.getElementById('main')
     if (!section || !main) return
-    // Earlier panels grow as their data arrives. Keep a deep link aligned until
-    // the reader starts interacting, including on a slow first page load.
     const align = () => section.scrollIntoView()
     const observer = new ResizeObserver(align)
     const listeners = new AbortController()
@@ -111,15 +132,19 @@ export default function App() {
     return stop
   }, [navigation, hasTrends])
 
+  // Push history entries on explicit filter changes so browser Back/Forward navigate filters.
   useEffect(() => {
-    const url = new URL(location.href)
-    const params = { country, category, days: mode === '7' ? '7' : '',
-      start: mode === 'custom' ? custom?.start : '', end: mode === 'custom' ? custom?.end : '' }
-    for (const [key, value] of Object.entries(params)) {
-      if (value) url.searchParams.set(key, value)
-      else url.searchParams.delete(key)
+    const url = buildSelectionUrl(country, category, mode, custom)
+    if (!hasMounted.current) {
+      hasMounted.current = true
+      if (url.href !== location.href) history.replaceState(history.state, '', url)
+      return
     }
-    if (url.href !== location.href) history.replaceState(history.state, '', url)
+    if (isPopping.current) {
+      isPopping.current = false
+      return
+    }
+    if (url.href !== location.href) history.pushState(history.state, '', url)
   }, [country, category, mode, custom])
 
   function changeMode(value: string) {
@@ -144,6 +169,40 @@ export default function App() {
     }
   }
 
+  function submitCountryLookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const needle = countryQuery.trim().toLowerCase()
+    if (!needle) return
+    const match = countries.find((row) =>
+      row.country_code?.toLowerCase() === needle
+      || row.country_name.toLowerCase() === needle
+      || `${row.country_name} (${row.country_code})`.toLowerCase() === needle,
+    ) ?? countries.find((row) => row.country_name.toLowerCase().includes(needle))
+    if (match?.country_code) {
+      setCountry(match.country_code)
+      setCountryQuery('')
+    }
+  }
+
+  function submitHeadlineJump(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const text = headlineJump.trim()
+    if (!text) return
+    setHeadlineJumpToken((prev) => ({ text, id: (prev?.id ?? 0) + 1 }))
+    location.hash = 'coverage'
+    document.getElementById('coverage')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  function resetAllFilters() {
+    setCountry('')
+    setCategory('')
+    changeMode('1')
+    setCountryQuery('')
+    setHeadlineJump('')
+    setResetKey((current) => current + 1)
+    setMapResetToken((current) => current + 1)
+  }
+
   function refreshNow() {
     setRefresh((current) => current + 1)
   }
@@ -153,116 +212,171 @@ export default function App() {
   const updates = analytics && coverageTotals(analytics.coverage)
   const incomplete = updates && (!updates.expected || updates.completed < updates.expected)
   const missing = incomplete && !analytics?.summary.total_events
+  const hasFilters = Boolean(country || category || mode !== '1' || customOpen)
+  const viewLabelMap: Record<string, string> = {
+    global: 'Worldwide', americas: 'Americas', europe: 'Europe', mena: 'MENA', asia: 'Asia-Pac', africa: 'Africa',
+  }
+  const scopeMismatch = viewRegion && viewRegion !== 'global'
+    ? `View: ${viewLabelMap[viewRegion] ?? viewRegion} · Feed: ${countryName || 'Worldwide'}`
+    : null
   const metrics = [
     { label: 'Coded event records', value: analytics && count(analytics.summary.total_events), icon: Activity,
-      detail: incomplete ? 'Partial coverage' : 'From GDELT’s news coverage' },
-    { label: 'Countries with reports', value: analytics && count(analytics.summary.countries_with_events), icon: Globe2,
-      detail: 'Distinct event locations by country' },
-    { label: 'Records on the map', value: analytics && count(analytics.summary.geolocated_events), icon: MapPin,
+      detail: incomplete ? 'Partial coverage' : 'GDELT automated news coverage' },
+    { label: 'Countries reported', value: analytics && count(analytics.summary.countries_with_events), icon: Globe2,
+      detail: 'Distinct action locations' },
+    { label: 'Geolocated on map', value: analytics && count(analytics.summary.geolocated_events), icon: MapPin,
       detail: analytics?.summary.total_events
         ? `${percentage(analytics.summary.geolocated_events, analytics.summary.total_events, 1)} of selected records`
-        : 'Events with valid coordinates' },
-    { label: 'Most reported category', value: topCategory && categoryLabel(topCategory.primary_category), icon: ChartNoAxesColumn,
+        : 'With valid coordinates' },
+    { label: 'Top category', value: topCategory && categoryLabel(topCategory.primary_category), icon: ChartNoAxesColumn,
       detail: topCategory ? `${count(topCategory.count)} records` : 'By record count' },
   ]
 
   return (
     <div className="shell">
       <a className="skip-link" href="#main">Skip to dashboard</a>
-      <aside className="sidebar">
+      <header className="sidebar">
         <a href="#overview" className="brand">
           <div className="brand-icon" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="22" height="22">
+            <svg viewBox="0 0 32 32" width="20" height="20">
               <circle cx="16" cy="16" r="10.5" fill="none" stroke="currentColor" strokeWidth="2" />
               <ellipse cx="16" cy="16" rx="5" ry="10.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
               <path d="M5.8 16h20.4" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </div>
-          <span>Global News Monitor <small>GNM</small></span>
+          <span><span className="brand-full">Global News Monitor</span><span className="brand-short">GNM</span> <small>v1.5.2</small></span>
         </a>
-        <nav aria-label="Monitor sections">
+        <nav className="desktop-nav" aria-label="Monitor sections">
           {screens.map(({ id, label, icon: Icon }) => (
             <a key={id} href={`#${id}`} aria-current={navigation === id ? 'location' : undefined}>
-              <Icon size={15} />{label}
+              <Icon size={15} aria-hidden="true" />{label}
             </a>
           ))}
         </nav>
         <div className="sidebar-ops">
-          <span className={`status-pill ${status.tone}`} role="status"><i />{status.label}</span>
+          <details className="freshness-popover">
+            <summary className={`status-pill ${status.tone}`} role="status">
+              <i aria-hidden="true" />{status.label}
+            </summary>
+            <div className="freshness-menu">
+              <dl>
+                <dt>Latest batch slot</dt><dd>{utc(freshness.data?.latest_export_time_utc ?? null)}</dd>
+                <dt>Processed</dt><dd>{utc(freshness.data?.latest_export_completed_at_utc ?? null)}</dd>
+                <dt>Selected window</dt><dd>{utc(displayedWindow.start)} → {utc(displayedWindow.end)}</dd>
+                {updates && updates.expected > 0 && (
+                  <>
+                    <dt>Export detail</dt>
+                    <dd>{count(updates.completed)}/{count(updates.expected)} complete</dd>
+                  </>
+                )}
+                <dt>Retention</dt><dd>17d record detail · 90d hourly counts</dd>
+              </dl>
+              <p>GDELT labels each batch by scheduled slot; files can arrive early. Reporting volume reflects observed coverage, not independent verification.</p>
+            </div>
+          </details>
           <span className="utc-clock" aria-label="Current UTC time">{clockUtc}</span>
           <button type="button" className="icon-button" title="Refresh monitor" aria-label="Refresh monitor"
             disabled={board.loading} onClick={refreshNow}><RefreshCw size={14} /></button>
         </div>
-      </aside>
+      </header>
 
       <main id="main" className="workspace" tabIndex={-1}>
-        <header className="ops-header" id="overview">
-          <div className="ops-title">
-            <h1>{countryName ? `${countryName} · ` : ''}Global News Monitor</h1>
-            <p>GDELT automated news-event monitoring · One article can generate multiple records or passing mentions.</p>
+        <section className="scope-bar" id="overview" aria-label="Dashboard scope and filters">
+          <div className="scope-title-row">
+            <div className="scope-title">
+              <h1>{countryName ? `${countryName}` : 'Global'}</h1>
+              <span className="scope-subtitle">GDELT news-event reporting · {mode === 'custom' ? 'Custom UTC' : mode === '7' ? '7 days' : '24 hours'}</span>
+            </div>
+            <div className="window-line">
+              <span>{utc(displayedWindow.start)} → {utc(displayedWindow.end)}</span>
+              {updates && updates.expected > 0 && (
+                <span className="window-meter">
+                  <meter min={0} max={updates.expected} value={updates.completed}
+                    aria-label="Scheduled source exports with complete detail"
+                    aria-valuetext={`${updates.completed} of ${updates.expected} exports`} />
+                  {count(updates.completed)}/{count(updates.expected)} exports
+                </span>
+              )}
+              <span role="status" data-role="refresh-note">
+                {board.loading ? 'Refreshing…' : board.data ? `Synced ${utc(board.data.refreshedAt)}` : ''}
+              </span>
+            </div>
           </div>
-          <details className="batch-meta">
-            <summary>Batch · {utc(freshness.data?.latest_export_time_utc ?? null)}</summary>
-            <p>Processed {utc(freshness.data?.latest_export_completed_at_utc ?? null)}. GDELT labels each batch by scheduled slot; files can arrive early.</p>
+
+          <details className="filters-panel" open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
+            <summary>Filters · {countryName || 'Global'} · {category ? categoryLabel(category) : 'All categories'}
+              {' · '}{mode === 'custom' ? 'Custom UTC' : mode === '7' ? '7D' : '24H'}</summary>
+            <div className="filter-grid">
+              <label>Country<select aria-label="Country" value={country} onChange={(event) => setCountry(event.target.value)}>
+                <option value="">All countries</option>
+                {country && !countries.some((row) => row.country_code === country) && <option value={country}>{country}</option>}
+                {countries.map((row) => <option key={row.country_code} value={row.country_code ?? ''}>
+                  {row.country_name} ({row.country_code})
+                </option>)}
+              </select></label>
+              <form className="quick-country-form" onSubmit={submitCountryLookup}>
+                <label>Jump to country
+                  <input type="search" list="gnm-country-options" value={countryQuery} placeholder="Type name or code…"
+                    onChange={(event) => setCountryQuery(event.target.value)} />
+                </label>
+                <datalist id="gnm-country-options">
+                  {countries.map((row) => <option key={row.country_code} value={`${row.country_name} (${row.country_code})`} />)}
+                </datalist>
+              </form>
+              <label>Category<select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="">All categories</option>
+                {categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}
+              </select></label>
+              <label>Time window<select aria-label="Time window" value={customOpen ? 'custom' : mode} onChange={(event) => changeMode(event.target.value)}>
+                <option value="1">Last 24 hours</option>
+                <option value="7">Last 7 days</option>
+                <option value="custom">Custom UTC</option>
+              </select></label>
+              <button className="text-button reset-filters" type="button"
+                disabled={!hasFilters} onClick={resetAllFilters}>
+                Reset
+              </button>
+            </div>
+            {customOpen && (
+              <form className="custom-range" onSubmit={applyCustom}>
+                <label>Start (UTC)<input type="datetime-local" name="start" defaultValue={window.start.slice(0, 16)} required /></label>
+                <label>End (UTC)<input type="datetime-local" name="end" defaultValue={window.end.slice(0, 16)} required /></label>
+                <div><button type="submit" className="outline-button">Apply range</button>
+                  <button type="button" className="text-button" onClick={() => { setCustomOpen(false); setRangeError(false) }}>Cancel</button>
+                </div>
+                {rangeError && <span className="range-error" role="alert">Choose an end after the start and a range of at most 30 days.</span>}
+              </form>
+            )}
           </details>
-        </header>
 
-        <details className="filters-panel" open={filtersOpen} onToggle={event => setFiltersOpen(event.currentTarget.open)}>
-          <summary>Filters · {countryName || 'Global'} · {category ? categoryLabel(category) : 'All categories'}
-            {' · '}{mode === 'custom' ? 'Custom UTC' : mode === '7' ? '7D' : '24H'}</summary>
-          <div className="filter-grid">
-            <label>Country<select aria-label="Country" value={country} onChange={(event) => setCountry(event.target.value)}>
-              <option value="">All countries</option>
-              {country && !countries.some((row) => row.country_code === country) && <option value={country}>{country}</option>}
-              {countries.map((row) => <option key={row.country_code} value={row.country_code ?? ''}>
-                {row.country_name} ({row.country_code})
-              </option>)}
-            </select></label>
-            <label>Category<select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)}>
-              <option value="">All categories</option>
-              {categories.map((item) => <option key={item} value={item}>{categoryLabel(item)}</option>)}
-            </select></label>
-            <label>Time window<select aria-label="Time window" value={customOpen ? 'custom' : mode} onChange={(event) => changeMode(event.target.value)}>
-              <option value="1">Last 24 hours</option>
-              <option value="7">Last 7 days</option>
-              <option value="custom">Custom UTC</option>
-            </select></label>
-            <button className="text-button reset-filters" type="button"
-              disabled={!country && !category && mode === '1' && !customOpen}
-              onClick={() => { setCountry(''); setCategory(''); changeMode('1') }}>
-              Reset
-            </button>
-          </div>
-          {country && <a className="country-profile-link" href="#country-profile">View {countryName} profile</a>}
-          {mode === 'custom' && !customOpen && <button type="button" className="text-button country-profile-link"
-            onClick={() => setCustomOpen(true)}>Edit dates</button>}
-          {customOpen && (
-            <form className="custom-range" onSubmit={applyCustom}>
-              <label>Start (UTC)<input type="datetime-local" name="start" defaultValue={window.start.slice(0, 16)} required /></label>
-              <label>End (UTC)<input type="datetime-local" name="end" defaultValue={window.end.slice(0, 16)} required /></label>
-              <div><button type="submit" className="outline-button">Apply range</button>
-                <button type="button" className="text-button" onClick={() => { setCustomOpen(false); setRangeError(false) }}>Cancel</button>
-              </div>
-              {rangeError && <span className="range-error" role="alert">Choose an end after the start and a range of at most 30 days.</span>}
-            </form>
+          {(hasFilters || scopeMismatch) && (
+            <div className="scope-chip-strip" aria-label="Active filters">
+              {country && (
+                <button type="button" className="scope-chip" onClick={() => setCountry('')} aria-label={`Clear country filter ${countryName}`}>
+                  {countryName} ({country}) <X size={13} aria-hidden="true" />
+                </button>
+              )}
+              {category && (
+                <button type="button" className="scope-chip" onClick={() => setCategory('')} aria-label={`Clear category filter ${categoryLabel(category)}`}>
+                  {categoryLabel(category)} <X size={13} aria-hidden="true" />
+                </button>
+              )}
+              {scopeMismatch && (
+                <button type="button" className="scope-chip scope-chip-muted" onClick={() => setMapResetToken((n) => n + 1)}>
+                  {scopeMismatch} · Reset view
+                </button>
+              )}
+              <form className="inline-headline-search" onSubmit={submitHeadlineJump}>
+                <Search size={13} aria-hidden="true" />
+                <input type="search" value={headlineJump} placeholder="Search headlines in Coverage…"
+                  aria-label="Search headlines in Coverage" maxLength={80}
+                  onChange={(event) => setHeadlineJump(event.target.value)} />
+                <button type="submit">Go</button>
+              </form>
+            </div>
           )}
-        </details>
+        </section>
 
-        <div className="window-line">
-          <span>{utc(displayedWindow.start)} → {utc(displayedWindow.end)}</span>
-          {updates && updates.expected > 0 && (
-            <span className="window-meter">
-              <meter min={0} max={updates.expected} value={updates.completed}
-                aria-label="Scheduled source exports with complete detail"
-                aria-valuetext={`${updates.completed} of ${updates.expected} exports`} />
-              {incomplete ? `${count(updates.completed)}/${count(updates.expected)} exports`
-                : `${count(updates.completed)}/${count(updates.expected)} exports complete`}
-            </span>
-          )}
-          <span role="status" data-role="refresh-note">
-            {board.loading ? 'Refreshing…' : board.data ? `Synced ${utc(board.data.refreshedAt)}` : ''}
-          </span>
-        </div>
         {incomplete && updates && <p className="window-warning" role="status">
           <strong>{updates.expected ? `${count(updates.completed)} of ${count(updates.expected)} updates have complete detail.` : 'No scheduled updates in this range.'}</strong>{' '}
           {updates.expired > 0 && `${count(updates.expired)} expired. `}
@@ -279,6 +393,32 @@ export default function App() {
           </div>
         )}
 
+        <div className="mobile-hero-switch" role="group" aria-label="Switch mobile primary view">
+          <button type="button" aria-pressed={mobileHeroTab === 'map'} onClick={() => setMobileHeroTab('map')}>
+            <Globe2 size={14} aria-hidden="true" /> Map
+          </button>
+          <button type="button" aria-pressed={mobileHeroTab === 'feed'} onClick={() => setMobileHeroTab('feed')}>
+            <Radio size={14} aria-hidden="true" /> Latest Feed
+          </button>
+        </div>
+
+        <div className="overview-grid" data-mobile-tab={mobileHeroTab}>
+          <section className="panel map-panel">
+            <PanelHeading title="Global Activity Map" tag="Reporting volume" subtitle="Grid clicks inspect a cell. Countries mode filters directly. Region buttons only change the view." />
+            <Suspense fallback={<div className="map-frame map-fallback">Loading world map…</div>}>
+              <ActivityMap filters={board.data?.filters ?? null} countries={board.countries} activeCountry={country}
+                totals={analytics?.country_counts} truncated={analytics?.country_counts_truncated}
+                onCountry={openCountry} pending={board.loading} geolocated={analytics?.summary.geolocated_events}
+                refresh={refresh} resetKey={resetKey} resetViewToken={mapResetToken}
+                onRegionChange={setViewRegion} />
+            </Suspense>
+          </section>
+          <Briefing unavailable={board.error && !board.data} filters={board.data?.filters ?? null}
+            placeName={countryName || 'Worldwide'} refresh={refresh}
+            scopeMismatch={scopeMismatch} onResetView={() => setMapResetToken((n) => n + 1)}
+            onFilterCountry={openCountry} />
+        </div>
+
         <section className="telemetry-strip" aria-label="Selected activity summary">
           {metrics.map(({ label, value, detail, icon: Icon }) => (
             <div className="telemetry-cell" key={label}>
@@ -292,28 +432,14 @@ export default function App() {
         {country && <CountryOverview name={countryName} filters={board.data?.filters ?? null}
           analytics={analytics} refresh={refresh} unavailable={board.error && !board.data} />}
 
-        <div className="overview-grid">
-          <section className="panel map-panel">
-            <PanelHeading title="Global Activity Map" tag="Reporting volume" subtitle="Select a country to filter. Region buttons only change the view." />
-            <Suspense fallback={<div className="map-frame map-fallback">Loading world map…</div>}>
-              <ActivityMap filters={board.data?.filters ?? null} countries={board.countries} activeCountry={country}
-                totals={analytics?.country_counts} truncated={analytics?.country_counts_truncated}
-                onCountry={openCountry} pending={board.loading} geolocated={analytics?.summary.geolocated_events} refresh={refresh} />
-            </Suspense>
-          </section>
-          <Briefing unavailable={board.error && !board.data} filters={board.data?.filters ?? null} placeName={countryName || 'Worldwide'} refresh={refresh} />
-        </div>
-
         {trends.data && board.data && <Insight data={trends.data} filters={board.data.filters} week={isWeekly(board.data.filters)} />}
 
-        <PhotoReports />
-
         <div className="overview-side">
-            <Suspense fallback={<section className="panel volume-panel"><PanelHeading title="Reporting over time" />
-              <p className="panel-empty">Loading activity chart…</p></section>}>
-              <VolumeChart analytics={analytics} window={displayedWindow} bucket={board.data?.bucket ?? bucket} loading={board.loading} />
-            </Suspense>
-            <CountryChart analytics={analytics} country={country} onCountry={toggleCountry} loading={board.loading} />
+          <Suspense fallback={<section className="panel volume-panel"><PanelHeading title="Reporting over time" />
+            <p className="panel-empty">Loading activity chart…</p></section>}>
+            <VolumeChart analytics={analytics} window={displayedWindow} bucket={board.data?.bucket ?? bucket} loading={board.loading} />
+          </Suspense>
+          <CountryChart analytics={analytics} country={country} onCountry={toggleCountry} loading={board.loading} />
         </div>
 
         <div className="analysis-grid">
@@ -322,14 +448,24 @@ export default function App() {
             unavailable={board.error && !board.data} placeName={countryName || 'Worldwide'} />
         </div>
         <Coverage filters={board.data?.filters ?? null} placeName={countryName || 'Worldwide'} scope={scope} refresh={refresh}
-          requested={navigation === 'coverage'} unavailable={board.error && !board.data} totalRecords={analytics?.summary.total_events} />
+          requested={navigation === 'coverage'} unavailable={board.error && !board.data}
+          totalRecords={analytics?.summary.total_events} externalSearch={headlineJumpToken} />
         <EventFeed page={board.data?.events} loading={board.loading} loadingPage={board.loadingPage}
           pageError={board.pageError} loadMore={board.loadMore} />
+        <PhotoReports />
         <footer className="workspace-footer">
-          <span>Source coverage varies by place and time. Treat changes as reporting signals.</span>
-          <span>Latest reported event date {freshness.data?.latest_event_occurrence_date ?? '—'}</span>
+          <span>Source coverage varies by place and time. Treat changes as reporting signals, not verified event totals.</span>
+          <span>Latest reported event date {freshness.data?.latest_event_occurrence_date ?? '—'} · Map boundaries: Natural Earth (world-atlas ISC)</span>
         </footer>
       </main>
+
+      <nav className="mobile-bottom-nav" aria-label="Monitor sections">
+        {screens.map(({ id, label, icon: Icon }) => (
+          <a key={id} href={`#${id}`} aria-current={navigation === id ? 'location' : undefined}>
+            <Icon size={17} aria-hidden="true" /><span>{label}</span>
+          </a>
+        ))}
+      </nav>
     </div>
   )
 }

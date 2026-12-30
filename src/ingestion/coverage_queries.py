@@ -19,7 +19,7 @@ SOURCE_HOST = (
 
 def fetch_source_coverage(
     connection, filters: EventFilters, domain: str | None, *, order: str = "recent", search: str | None = None,
-    page: int = 1, briefing: bool = False,
+    page: int = 1, briefing: bool = False, include_geography: bool = False,
 ) -> dict:
     where, params = filters.where()
     varied = order == "varied" and domain is None and not briefing
@@ -122,6 +122,6 @@ def fetch_source_coverage(
               probe_limit, article_offset + article_limit))
     if result and result.get("articles"):
         for article in result["articles"]:
-            code = article.pop("country_code", None)
+            code = article.get("country_code") if include_geography else article.pop("country_code", None)
             article["country_name"] = resolve_country_name(code, article.get("country_name"))
     return result

@@ -16,8 +16,8 @@ export default function HistoryChart({ daily, filters, boundary }: {
         <ResponsiveContainer width="100%" height={175}>
           <ComposedChart data={data} margin={{ top: 8, right: 10, bottom: 4, left: 4 }}>
             <CartesianGrid stroke="#1f2d3c" vertical={false} />
-            <XAxis dataKey="date" minTickGap={22} axisLine={false} tickLine={false} tick={{ fill: '#7e95ac', fontSize: 10, fontFamily: 'ui-monospace, Consolas, monospace' }} />
-            <YAxis width={53} axisLine={false} tickLine={false} tick={{ fill: '#7e95ac', fontSize: 10, fontFamily: 'ui-monospace, Consolas, monospace' }} allowDecimals={false} tickFormatter={count} />
+            <XAxis dataKey="date" minTickGap={22} axisLine={false} tickLine={false} tick={{ fill: '#8298ae', fontSize: 11, fontFamily: 'ui-monospace, Consolas, monospace' }} />
+            <YAxis width={53} axisLine={false} tickLine={false} tick={{ fill: '#8298ae', fontSize: 11, fontFamily: 'ui-monospace, Consolas, monospace' }} allowDecimals={false} tickFormatter={count} />
             <Tooltip cursor={{ fill: 'rgba(72, 192, 216, 0.08)' }} contentStyle={{ background: '#0d1620', border: '1px solid #354a60', borderRadius: 2 }}
               labelStyle={{ color: '#e6edf4' }} formatter={(value) => count(Number(value))} />
             <Bar dataKey="count" name="Event records" fill="#3da7c2" minPointSize={(value) => (value === 0 ? 2 : 0)} isAnimationActive={false} />

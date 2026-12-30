@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from psycopg import Error as DatabaseError
 
 from src.api.dashboard import DashboardFilters, router as dashboard_router
+from src.api.observations import router as observations_router
 from src.db import get_connection
 from src.ingestion.repository import fetch_spike_rows, fetch_tension_rows
 from src.pipeline.monitoring import internal_health
@@ -21,10 +22,15 @@ from src.main import (
     get_tension_payload,
 )
 
-app = FastAPI(title="Global News Monitor API", version="1.5.1")
+app = FastAPI(title="Global News Monitor API", version="1.5.2")
 app.include_router(dashboard_router)
+app.include_router(observations_router)
 logger = logging.getLogger("uvicorn.error")
-TIMED_ROUTES = {"/analytics", "/events", "/history", "/map", "/country-profile", "/coverage", "/briefing", "/health/monitor"}
+TIMED_ROUTES = {
+    "/analytics", "/events", "/history", "/map", "/map/cell",
+    "/country-profile", "/coverage", "/briefing", "/health/monitor",
+    "/observations/weather", "/observations/earthquakes", "/observations/earth-image",
+}
 
 
 @app.middleware("http")

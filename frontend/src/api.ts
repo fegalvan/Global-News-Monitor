@@ -9,6 +9,35 @@ export type MapData = {
   cell_degrees: number; cells: (Cell & { grid_south: number; grid_west: number })[]
   viewport_events: number; omitted_events: number
 }
+export type CellDetail = {
+  filters: Filters
+  grid_south: number; grid_west: number; cell_degrees: number
+  count: number
+  category_counts: { primary_category: string; count: number }[]
+  limit: number
+  rows: (Event & { title?: string | null; title_source?: 'gdelt_gkg' | null })[]
+}
+export type WeatherStation = {
+  icao: string; city: string; airport: string
+  temperature_c: number | null; observed_at: string | null
+}
+export type WeatherFeed = {
+  checked_at: string; stale: boolean; source_url: string
+  items: WeatherStation[]
+}
+export type EarthquakeItem = {
+  id: string; title: string; magnitude: number | null; place: string
+  time_utc: string | null; updated_utc: string | null; status: string | null
+  latitude: number; longitude: number; depth_km: number | null; url: string
+}
+export type EarthquakeFeed = {
+  checked_at: string; stale: boolean; source_url: string
+  items: EarthquakeItem[]
+}
+export type EarthImageMeta = {
+  checked_at: string; stale: boolean; image_id: string; captured_at: string
+  caption: string; credit: string; source_url: string; image_url: string
+}
 
 export type Analytics = {
   checked_at_utc?: string
@@ -56,7 +85,7 @@ export type SourceCoverage = {
     url: string; domain: string; record_count: number; latest_record_time: string
     category: string; event_label: string
     actor1_name: string | null; actor2_name: string | null; gdelt_id: string | null; event_code: string | null
-    country_name: string; location_name: string | null; geographic_precision: Event['geographic_precision']
+    country_code?: string | null; country_name: string; location_name: string | null; geographic_precision: Event['geographic_precision']
     title?: string | null; language?: string | null; title_source?: 'gdelt_gkg' | null
   }[]
 }

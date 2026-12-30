@@ -12,9 +12,9 @@ function savedSearch() {
   return text.length <= 80 && /[\p{L}\p{N}]/u.test(text) && text.split(/\s+/).length <= 10 ? text : ''
 }
 
-export function Coverage({ filters, placeName, scope, refresh, unavailable, requested, totalRecords }: {
+export function Coverage({ filters, placeName, scope, refresh, unavailable, requested, totalRecords, externalSearch }: {
   filters: Filters | null; placeName: string; scope: string; refresh: number; unavailable: boolean
-  requested: boolean; totalRecords?: number
+  requested: boolean; totalRecords?: number; externalSearch?: { text: string; id: number } | null
 }) {
   const section = useRef<HTMLElement>(null)
   const searchInput = useRef<HTMLInputElement>(null)
@@ -28,6 +28,15 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
   const domain = selection.scope === scope ? selection.domain : ''
   const pageKey = JSON.stringify([scope, domain, order, headlineSearch])
   const page = pagination.key === pageKey ? pagination.page : 1
+
+  useEffect(() => {
+    if (!externalSearch?.text) return
+    setVisible(true)
+    const clean = externalSearch.text.trim().slice(0, 80)
+    searchInput.current?.setCustomValidity('')
+    setHeadlineInput(clean)
+    setHeadlineSearch(clean)
+  }, [externalSearch])
 
   useEffect(() => {
     const restoreSearch = () => {

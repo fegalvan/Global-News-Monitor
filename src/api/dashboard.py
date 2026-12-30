@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BeforeValidator
 
 from src.db import get_connection, read_snapshot
+from src.ingestion.cell_queries import fetch_cell
 from src.ingestion.coverage_queries import MAX_PAGE, fetch_source_coverage
 from src.ingestion.dashboard_queries import (
     EventFilters,
@@ -205,10 +206,13 @@ def coverage(
 
 
 @router.get("/briefing")
-def briefing(params: DashboardFilters):
+def briefing(params: DashboardFilters, include_geography: bool = False):
     filters = params.window()
+    options = {"briefing": True}
+    if include_geography:
+        options["include_geography"] = True
     with get_connection() as connection:
-        result = fetch_source_coverage(connection, filters, None, briefing=True)
+        result = fetch_source_coverage(connection, filters, None, **options)
     for article in result["articles"]:
         article["event_label"] = get_event_label(article["event_code"] or "")
     return {"filters": filters, **result}
@@ -244,6 +248,50 @@ def viewport_map(
         "cell_degrees": degrees, "cells": cells,
         "viewport_events": sum(cell["count"] for cell in cells),
         "omitted_events": 0,
+    }
+
+
+def _grid_aligned(value: float, origin: float, degrees: float) -> bool:
+    steps = (value - origin) / degrees
+    return abs(steps - round(steps)) < 1e-9
+
+
+@router.get("/map/cell")
+def map_cell(
+    params: DashboardFilters,
+    grid_south: Annotated[float, Query(ge=-90, lt=90)],
+    grid_west: Annotated[float, Query(ge=-180, lt=180)],
+    degrees: Annotated[float, Query(gt=0, le=2)],
+    south: Annotated[float, Query(ge=-90, le=90)] = -90,
+    west: Annotated[float, Query(ge=-180, le=180)] = -180,
+    north: Annotated[float, Query(ge=-90, le=90)] = 90,
+    east: Annotated[float, Query(ge=-180, le=180)] = 180,
+):
+    if degrees not in (0.25, 0.5, 1.0, 2.0):
+        raise HTTPException(422, "Grid cell size must be 0.25, 0.5, 1, or 2 degrees.")
+    if south >= north or west == east or (west == 180 and east == -180):
+        raise HTTPException(422, "Provide a non-empty viewport.")
+    if not _grid_aligned(grid_south, -90, degrees) or not _grid_aligned(grid_west, -180, degrees):
+        raise HTTPException(422, "Grid cell coordinates must align with the requested cell size.")
+    if grid_south + degrees > 90 or grid_west + degrees > 180:
+        raise HTTPException(422, "Grid cell lies outside coordinate bounds.")
+    filters = params.window()
+    bounds = (south, west, north, east)
+    with get_connection() as connection, read_snapshot(connection):
+        result = fetch_cell(connection, filters, bounds, grid_south, grid_west, float(degrees))
+    for row in result["rows"]:
+        row["event_time_utc"] = row["event_time_utc"].astimezone(timezone.utc)
+        row["event_label"] = get_event_label(row["event_code"] or "")
+        for actor in ("actor1", "actor2"):
+            code = row.get(f"{actor}_country_code")
+            row[f"{actor}_country_name"] = map_actor_country_code(code) if code else None
+    return {
+        "filters": filters,
+        "bounds": {"south": south, "west": west, "north": north, "east": east},
+        "grid_south": grid_south,
+        "grid_west": grid_west,
+        "cell_degrees": float(degrees),
+        **result,
     }
 
 
