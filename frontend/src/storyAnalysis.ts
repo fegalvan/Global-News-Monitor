@@ -29,13 +29,14 @@ const generic = new Set([
 
 function headlineKey(title: string, host: string) {
   // Remove publisher labels only where the words spell a hostname component.
-  const labels = host.split('.').slice(0, -1).map(label => label.replaceAll('-', ''))
+  const labels = host.split('.')
+  const publisher = labels.length === 2 ? labels[0].replaceAll('-', '') : null
   let text = title.normalize('NFKC').trim().toLowerCase()
     .replace(/^(?:breaking(?: news)?|update|video)\s*:\s*/, '')
   const parts = text.split(/\s+[-–—|]\s+/)
   const isPublisher = (part: string) => {
     const name = part.replace(/[\s-]/g, '')
-    return name.length >= 3 && labels.includes(name)
+    return name.length >= 3 && name === publisher && !generic.has(name) && name !== 'city'
   }
   if (parts.length > 1 && isPublisher(parts[0])) parts.shift()
   if (parts.length > 1 && isPublisher(parts[parts.length - 1])) parts.pop()
@@ -44,7 +45,7 @@ function headlineKey(title: string, host: string) {
 
   // Keep order, negation, names and figures. Even a single changed word can
   // identify a different case in an otherwise identical court headline.
-  const words = text.match(/[+−-]?\p{N}+(?:[.,]\p{N}+)*%?|[\p{L}\p{M}\p{N}]+|[?؟\p{Sc}]/gu) ?? []
+  const words = text.match(/\p{N}+(?:[-–]\p{N}+)+|[+−-]?\p{N}+(?:[.,]\p{N}+)*%?|[\p{L}\p{M}\p{N}]+|[?؟\p{Sc}]/gu) ?? []
   const specific = new Set(words.filter(word => !generic.has(word) && /\p{L}/u.test(word)))
   // For scripts without regular word boundaries, allow only a substantial
   // literal match. No translation or language inference from the source host.

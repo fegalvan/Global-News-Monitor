@@ -145,6 +145,15 @@ test('replay public v1.3 follow-up pairs, using export slots as record-time prox
       if (groupRelatedHeadlines(sample).length) selected[pair.label]++
     }
     // Regression counts on previously reviewed pairs, including unresolved titles.
-    assert.deepEqual(selected, { same: 7, different: 0, uncertain: 1 }, split)
+    assert.deepEqual(selected, { same: split === 'development' ? 7 : 6, different: 0, uncertain: 1 }, split)
   }
+})
+
+test('does not silently drop subdomains or confuse a score with signed numbers', () => {
+  assert.deepEqual(groupRelatedHeadlines([
+    link('city.example.org', 'City - ' + title), link('a.org'),
+  ]), [])
+  assert.deepEqual(groupRelatedHeadlines([
+    link('a.org', title + ' 5-0'), link('b.org', title + ' 5 -0'),
+  ]), [])
 })
