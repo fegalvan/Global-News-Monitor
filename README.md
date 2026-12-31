@@ -34,9 +34,9 @@ Before releasing v2.0, I ran 209 Python tests and 48 frontend tests, all of whic
 - Open **Coverage** to explore original GDELT links by country, category, and time. Switch between varied sources and most recent links, and open each record’s coded details. **Records** shows the underlying entries individually.
 - Open **World Window** for satellite imagery, natural events, weather alerts, and upcoming launches, separate from GDELT news counts.
 
-![Live Global News Monitor v1.5.3 dashboard on Azure showing China selected](docs/dashboard-v153-live.png)
+![Global News Monitor v2.0.0 live dashboard on Azure](docs/dashboard-v20-live.png)
 
-*Earlier v1.5.3 dashboard screenshot on Azure (December 31, 2026). The live dashboard now runs v2.0.0.*
+*Global News Monitor v2.0.0 running on Azure, December 31, 2026.*
 
 The GDELT Project identifies events in news coverage using automated coding. Its records reflect which sources it collects and how those sources report. The same article can produce several records, and differences in record counts say more about reporting patterns than the severity of what happened. GNM reads two GDELT datasets: **Events**, which says what happened and where, and the **Global Knowledge Graph (GKG)**, which reads the article itself and says what it is talking about and with what tone. [GDELT Events codebook](https://data.gdeltproject.org/documentation/GDELT-Event_Codebook-V2.0.pdf) · [GKG 2.1 codebook](https://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf)
 
