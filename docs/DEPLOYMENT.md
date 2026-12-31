@@ -5,7 +5,7 @@ See the [Azure runbook](#azure-production-deployment) for the deployed services,
 rollout commands, and security checks. Hosting estimates are in USD and were
 checked November 23, 2026. Taxes, domain renewals, and usage overages may add cost.
 
-Production uses migration revision `0016_country_profile` (live **`v1.5.3`**). The local **`v2.0.0` candidate** in this working tree introduces additive revision `0017_gkg_context` — see [v2.0.0 local candidate migration and rollback](#v200-local-candidate-migration-and-rollback-0017_gkg_context) below and [V2_VALIDATION.md](V2_VALIDATION.md). See the
+Production runs **`v2.0.0`** with additive migration revision `0017_gkg_context` — see [v2.0.0 local candidate migration and rollback](#v200-local-candidate-migration-and-rollback-0017_gkg_context) below and [V2_VALIDATION.md](V2_VALIDATION.md). See the
 [v1.3 procedure](#v13-enrichment-and-recovery) for rollout and recovery and the
 [production report](V1.3_PRODUCTION_VALIDATION.md) for the v1.3 stage,
 measured cutover, and deployed images. The [v1.2 report](V1.2_PRODUCTION_VALIDATION.md)
@@ -365,7 +365,7 @@ temporary work files. Record Azure Storage Used and WAL usage before the
 migration. Leave several GiB of headroom above the expected table size.
 Production rehearsal and image approval come before rollout.
 
-*Historical v1.1 record.* Production now runs [v1.5.3](V1.5.3_VALIDATION.md#production-rollout). The v1.1 cutover used the existing Compose project named `app`, with its scanned source bundle saved at `/home/gnmops/gnm-deploy/candidates/410b11b/src`. The v1.1 instructions below are preserved as historical rollback reference; see the [validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery rehearsal, and measured release results.
+*Historical v1.1 record.* Production has since moved to [v2.0.0](V2_VALIDATION.md). The v1.1 cutover used the existing Compose project named `app`, with its scanned source bundle saved at `/home/gnmops/gnm-deploy/candidates/410b11b/src`. The v1.1 instructions below are preserved as historical rollback reference; see the [validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery rehearsal, and measured release results.
 
 ### Prepare and apply
 
@@ -689,7 +689,7 @@ There is no schema change from v1.4.0. Keep revision `0016_country_profile`, bot
 
 ## v2.0.0 local candidate migration and rollback (`0017_gkg_context`)
 
-**Status:** local candidate only. Live Azure production remains on **`v1.5.3`** (`0016_country_profile`). Explicit owner authorization is required before any production backup download, Azure migration, deployment, or merge to `main`. See [V2_VALIDATION.md](V2_VALIDATION.md) for local verification and [V2_GKG.md](V2_GKG.md) for the replay numbers.
+**Status:** v2.0.0 is released. The procedure below records the migration and recovery approach; use it as a reference for rehearsals, not as an instruction to repeat the production cutover. Explicit owner authorization is required before any production backup download, Azure migration, deployment, or merge to `main`. See [V2_VALIDATION.md](V2_VALIDATION.md) for local verification and [V2_GKG.md](V2_GKG.md) for the replay numbers.
 
 ### What changes in the database
 
