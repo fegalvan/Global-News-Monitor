@@ -1,26 +1,30 @@
 # Global News Monitor
 
-Global News Monitor helps you see where events are being reported around the world, how reporting changes over time, and which articles you can follow to learn more. I built it as an independent project while studying CMDA at Virginia Tech. It was my first time building and deploying a live dashboard.
+Global News Monitor (GNM) is a live dashboard for exploring how news is reported around the world. You can see where events are being reported, compare how coverage changes over time, and follow links to the original articles to learn more. The dashboard collects new event data from the GDELT Project every 15 minutes.
+
+I built GNM as an independent project while studying Computational Modeling and Data Analytics (CMDA) at Virginia Tech. It was my first time building and deploying a live dashboard, and it gave me a chance to apply what I was learning about data analysis to a project that works with real, continuously changing data.
 
 **[Open the live dashboard](https://global-news-monitor.northcentralus.cloudapp.azure.com/)** · **[Read the development story](docs/DEVELOPMENT_JOURNEY.md)**
 
-The live dashboard runs **[v2.0.0](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v2.0.0)**. In this release, I added article tone and themes, 3- and 6-hour reporting comparisons, a map overlay for shared news coverage, story timelines, and live satellite and environmental observations.
+The live dashboard runs **[v2.0.0](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v2.0.0)**. Earlier versions focused on showing where events were being reported and how many records were coming in. With v2.0, I wanted to go a little further. If reporting about a country suddenly increases, is it because more news outlets are covering it, or because the same articles are producing more records? What are those articles actually talking about, and how does coverage of a story develop over time?
 
 ## What's new in v2.0.0
 
+One of the biggest changes in this release was expanding how I use GDELT's two datasets:
+
 > **GDELT Events tells us *what happened and where*, while GKG (Global Knowledge Graph) tells us *what the news is talking about and how it's being reported*.**
 
-Before v2.0, I used GKG mainly to recover article headlines and language. The headline worker was already downloading the archives, so I expanded it to extract more context without increasing download bandwidth.
+Before v2.0, I mainly used GKG to recover article headlines and language. Since the application was already downloading these files, I was able to extract more information from them without increasing download bandwidth.
 
-- **Article context:** GKG tone and themes, including natural disaster classifications. Tone measures the language in an article, not event severity. [Method](docs/V2_GKG.md)
-- **Coverage and trends:** unique source counts, records per URL, matched 3- and 6-hour comparisons, and historical baselines. These help distinguish increases in reporting from repeated records. [Methods](docs/V2_SIGNALS.md)
-- **Shared URLs:** a map overlay connecting countries coded in the same article URLs. These connections represent shared reporting, not diplomatic ties or movement.
-- **Story timelines:** see when new outlets pick up a story, with improved grouping to account for repetitive website templates. [Methods](docs/V2_STORIES.md)
-- **World Window:** live GOES satellite imagery, NASA EPIC and EONET, USGS earthquakes, NOAA airport weather, NWS alerts, upcoming launches, and links to original observation sources.
+- **Article context:** Articles now include information about their themes and tone. For example, GNM can identify coverage related to floods, earthquakes, or other natural disasters and show whether the language in an article is more positive or negative. Tone describes how an article is written, not how serious an event is. [Method](docs/V2_GKG.md)
+- **Coverage and trends:** I added counts of distinct news sources and records per article URL, along with 3- and 6-hour comparisons and historical baselines. If record counts rise but the number of sources stays about the same, that gives us a different picture than a story being picked up by many new outlets. [Methods](docs/V2_SIGNALS.md)
+- **Shared URLs:** A new map layer connects countries that are coded in the same article URLs. This helps you explore which countries appear together in news coverage. The lines represent shared reporting, not physical movement or political relationships.
+- **Story timelines:** You can follow how coverage of a story develops as additional news outlets pick it up. I also improved how similar headlines are grouped so that repetitive website templates are less likely to be mistaken for a shared story. [Methods](docs/V2_STORIES.md)
+- **World Window:** I wanted this section to feel more like a live view of the world than an archive of older articles. It now brings together GOES satellite imagery, NASA EPIC views of Earth, NASA EONET natural events, USGS earthquake data, NOAA airport weather, National Weather Service alerts, and upcoming space launches. These observations are kept separate from GDELT news counts and link back to their original sources.
 
-I also investigated GDELT Mentions, geographic actor pairs, and more advanced story clustering and statistical scoring. I kept these experiments out of production until they can be tested on stronger independent datasets. [Research findings](docs/V2_DATA_PILOTS.md) · [Phase 3 research](docs/V2_PHASE3.md)
+I also spent time researching GDELT Mentions, relationships between geographic locations associated with actors, and more advanced ways to group stories and identify unusual reporting patterns. Some of the early results were promising, but I wanted more independent testing before adding them to the live dashboard. I documented what I found so I can build on it in future releases. [Research findings](docs/V2_DATA_PILOTS.md) · [Phase 3 research](docs/V2_PHASE3.md)
 
-The release passed 209 Python tests and 48 frontend tests, with migration and rollback checks against 1.5 million records. It uses the existing Azure infrastructure. [Validation report](docs/V2_VALIDATION.md)
+Before releasing v2.0, I ran 209 Python tests and 48 frontend tests, all of which passed. I also tested the database changes and the ability to roll back the release against a dataset of 1.5 million records. The new features run on the same Azure infrastructure as the previous version. [Validation report](docs/V2_VALIDATION.md)
 
 ## What you can explore
 
