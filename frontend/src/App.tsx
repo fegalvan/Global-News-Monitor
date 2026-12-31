@@ -253,7 +253,7 @@ export default function App() {
               <path d="M5.8 16h20.4" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </div>
-          <span><span className="brand-full">Global News Monitor</span><span className="brand-short">GNM</span> <small>v1.5.2</small></span>
+          <span><span className="brand-full">Global News Monitor</span><span className="brand-short">GNM</span> <small>v1.5.3</small></span>
         </a>
         <nav className="desktop-nav" aria-label="Monitor sections">
           {screens.map(({ id, label, icon: Icon }) => (
