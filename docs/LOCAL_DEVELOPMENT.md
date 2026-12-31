@@ -278,11 +278,11 @@ Use [`scripts/gnm_docker.ps1`](../scripts/gnm_docker.ps1) for safe day-to-day co
 
 **Why old stacks start by themselves:** `compose.yaml` sets `restart: unless-stopped` on `postgres`, `api`, `web`, and `&backend` workers. Any Compose stack left running auto-starts with Docker Desktop — including its scheduler. Running `docker stop` (or `gnm_docker.ps1 quiet`) marks them intentionally stopped without touching any data volume.
 
-**Safe cleanup rule:** `docker builder prune` frees unused build cache only. Never add `--volumes` or run `docker compose down -v` unless you have verified an external backup restore first. Keep current release images plus one rollback pair (`v1.5.1` / `v1.5.2`).
+**Safe cleanup rule:** `docker builder prune` frees unused build cache only. Never add `--volumes` or run `docker compose down -v` unless you have verified an external backup restore first. Keep current release images plus one rollback pair (the current release and its verified rollback version).
 
-## Checking the v2.0.0 local candidate
+## Checking v2.0.0 locally
 
-The local `v2.0.0` candidate adds migration `0017_gkg_context` (three nullable columns on `article_metadata`: `gkg_slot`, `gkg_tone`, `gkg_theme_mask`). Apply it only on a confirmed local or disposable database before running the API or headline worker:
+The `v2.0.0` release adds migration `0017_gkg_context` (three nullable columns on `article_metadata`: `gkg_slot`, `gkg_tone`, `gkg_theme_mask`). Apply it only on a confirmed local or disposable database before running the API or headline worker:
 
 ```bash
 python -m src.main migrate
