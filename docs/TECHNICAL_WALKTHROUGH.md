@@ -1,6 +1,6 @@
 # Global News Monitor technical walkthrough
 
-I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.5.0](V1.5_VALIDATION.md#production-rollout). I’ve kept the [v1.3 measurements](V1.3_PRODUCTION_VALIDATION.md) with the release where I measured them.
+I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.5.3](V1.5.3_VALIDATION.md#production-rollout), and this working tree contains the local **v2.0.0** candidate ([validation](V2_VALIDATION.md)). I’ve kept earlier measurements with the release where I measured them.
 
 ## From an export to a dashboard row
 
@@ -636,4 +636,44 @@ As the `article_metadata` table grew toward half a million rows, the `prune_titl
 ![Before and after diagram of the pruning optimization](title-pruning-v151.svg)
 
 The fix in v1.5.1 uses a two-step lookup and a bounded `DELETE` (LIMIT 1,000). To ensure it hits the `idx_raw_source_url_key` index, the worker explicitly runs `SET LOCAL enable_seqscan = off` before the query. On the live Azure B1ms database, this dropped the execution time from an 8,000 ms timeout to 566 ms. [v1.5.1 validation](V1.5.1_VALIDATION.md)
+
+## v2.0.0 local candidate additions
+
+Live Azure production stays on `v1.5.3` (`0016_country_profile`). The local `v2.0.0` candidate builds on the existing database, worker, and API boundaries without adding a new container or external download job. [Validation notes](V2_VALIDATION.md)
+
+### Reusing the GKG archive for tone and themes
+
+The headline worker already downloads and decompresses the English GKG ZIP archive every 15 minutes just to extract `<PAGE_TITLE>` and `srclc`. In `v2.0.0`, [`src/domain/gkg_context.py`](../src/domain/gkg_context.py) reads two extra columns from the same row when a URL matches:
+
+- **Document tone (`gkg_tone`)** comes from the first comma-separated component of column 16 (zero-based index 15). It ranges from −100 to +100 and measures the balance of positive and negative vocabulary across the article—not how severe a coded event was. Fields over 256 bytes, rows without exactly 6 commas, or out-of-range values return `null`.
+- **Theme flags (`gkg_theme_mask`)** come from column 9 (zero-based index 8), stored as a two-byte `smallint` bitmask covering 12 fixed topics. On the local archive sample, matching only `NATURAL_DISASTER` missed specific tags like `NATURAL_DISASTER_FLOOD`, while matching the whole prefix would have let ambiguous tags like `NATURAL_DISASTER_ICE` slip through. The mapping explicitly admits ten specific hazard variants alongside the parent tag. Missing or oversized (`> 65,536` bytes) fields return `null`; a readable field with no selected tags returns `[]`. The API returns up to four labels in fixed display order without implying frequency or confidence.
+
+Revision [`0017_gkg_context`](../migrations/versions/0017_gkg_context.py) adds nullable `gkg_slot`, `gkg_tone`, and `gkg_theme_mask` columns to `article_metadata` with `NOT VALID` range checks (`-100..100` and `0..4095`). That skips scanning existing rows on upgrade while checking every new write. On the 14-archive local sample (`61,672,809` compressed bytes), 2,995 of 3,005 URL-slot pairs matched a title and usable tone, 2,951 had readable enhanced themes, 2,323 had at least one selected theme, and 107 matched the natural-disaster mapping. The API checks `m.gkg_slot = m.metadata_slot` before exposing context fields so an older worker updating a title during a rollback cannot pair it with stale context. [Full replay and script](V2_GKG.md)
+
+### Separating link duplication from outlet breadth
+
+One article URL can generate several GDELT event records. In `v2.0.0`, [`coverage_queries.py`](../src/ingestion/coverage_queries.py) returns two pre-filter pool ratios on both `/coverage` and `/briefing`:
+
+- `distinct_hosts`: count of distinct lowercased hostnames across valid trimmed URLs in the inspected slice (including the long tail beyond the top eight domains).
+- `records_per_url`: `linked_records / unique_urls`, or `null` when `unique_urls` is zero.
+
+Both are computed before headline search, domain filtering, sorting, or pagination so readers can compare link repetition against outlet breadth across the same slice.
+
+### Short-window comparisons and shared reporting
+
+[`history_queries.py`](../src/ingestion/history_queries.py) adds `short_windows` (`3` and `6` hours) to `GET /history`. Each anchor reads two adjacent 3-hour blocks in a single SQL query (28 blocks across today, yesterday, and 12 prior weeks—84 hours of hourly summaries). Three-hour windows require 12 complete exports; six-hour windows require 24. Both reuse the same coverage gates, percentage-change floor (`>= 20` previous records), category-revision boundary, and weekly MAD score thresholds (`>= 8` complete compatible weeks, median `>= 20`, score `>= 3.5`, excess `>= 20`, and `>= 50%` rise). Because the 3h and 6h windows overlap, two flags can reflect the same surge, and the score remains descriptive without a calibrated false-alarm rate.
+
+[`shared_reporting.py`](../src/ingestion/shared_reporting.py) powers `GET /shared-reporting` and the map's `Shared URLs` overlay ([`MapEvidence.tsx`](../frontend/src/MapEvidence.tsx)). It inspects the newest **5,000** worldwide records for the selected time window and category (probing 5,001 to flag `truncated`), groups valid trimmed URLs by mapped FIPS event-location codes, drops URLs spanning more than **6** mapped countries (`broad_urls`), and applies any `country` filter *after* forming unordered pairs so the partner country is never discarded. Lines split across the antimeridian and connect country labels—never travel routes or political relationships.
+
+On the December 31, 2026 local PostgreSQL restore (1,507,621 retained rows, parallel gather disabled), China's 6 hours ending December 30 at 20:00 UTC rose from 751 to 869 coded records while distinct hostnames fell from 167 to 156—showing why record counts and outlet counts belong side by side. Extra `short_windows` SQL medians ranged from 0.222 ms (China) to 4.601 ms (worldwide), and `shared_reporting` SQL medians ranged from 4.059 ms (24h cyber) to 39.496 ms (7d US politics) with zero temp-disk spills. [SQL verification and timings](V2_SIGNALS.md)
+
+### Host-pickup timelines and boilerplate guards
+
+In the **Latest Batch Feed** ([`Briefing.tsx`](../frontend/src/Briefing.tsx), [`storyAnalysis.ts`](../frontend/src/storyAnalysis.ts)), each `Across sites` group keeps the strict normalized headline key and 30-minute window, and adds an inline SVG step track (`StoryGrowthTrack`) plus an expandable chronological rail (`oldest -> newest`). Solid cyan markers denote a **first-seen hostname** and hollow amber markers denote an **extra URL from an already-seen hostname**, while tied timestamps say `Simultaneous batch` rather than implying a timed sequence.
+
+Before cross-site grouping, two non-destructive guards strip repetitive single-host templates from grouped evidence only: `single_host_cross_category` (`>= 2` URLs from one host sharing a key across `>= 2` distinct non-empty GDELT categories) and `single_host_directory_template` (`>= 2` URLs from one host carrying `>= 4` generic section terms such as `news`, `weather`, `traffic`, `sports`, `updates`). Every original link stays visible in `Latest` and `Source mix` (with a quiet `template` badge), and `Across sites` discloses excluded templates with links to the originals. Replayed on the frozen `v1.3` holdout ([`V1.3_RELATED_FOLLOWUP_PAIRS.json`](V1.3_RELATED_FOLLOWUP_PAIRS.json)), `analyzeStories()` kept 100% definite precision (`6/0/22/13`, F1 `0.48`) and flagged the WHMI station boilerplate pair `0e9bb34a774a` even when mirrored by a second host. [Full evaluation](V2_STORIES.md)
+
+### Expanded World Window observations
+
+[`src/api/observations.py`](../src/api/observations.py) keeps all upstream fetches server-side, fixed-URL, redirect-free, identity-encoded, raw-wire-byte-capped, and bounded by a 12-second refresh deadline with stale-if-error fallback and cold HTTP `503` + `Retry-After`. Alongside NOAA airport weather, USGS M4.5+ earthquakes, and NASA EPIC, `v2.0.0` adds NASA EONET v3 open events (also available as a map overlay), US NWS active severe/extreme immediate alerts, Launch Library 2 upcoming targets (900s failure cooldown to respect the 15 req/hr anonymous quota), and NOAA/CIRA GOES-19 (East) / GOES-18 (West) 678×678 GeoColor frames pinned by a 20-character SHA-256 `?v=` token so file requests never refetch. [`PhotoReports.tsx`](../frontend/src/PhotoReports.tsx) presents them in the **World Window** panel next to external "Watch at the source" links, strictly independent of GDELT news filters.
 

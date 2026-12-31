@@ -4,7 +4,17 @@ Global News Monitor helps you see where events are being reported around the wor
 
 **[Open the live dashboard](https://global-news-monitor.northcentralus.cloudapp.azure.com/)** · **[Read the development story](docs/DEVELOPMENT_JOURNEY.md)**
 
-The live dashboard runs **[v1.5.3](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.5.3)** ([validation and rollout](docs/V1.5.3_VALIDATION.md#production-rollout)), a focused security and resilience maintenance release fixing Leaflet tooltip HTML handling, wire-byte response caps, upstream refresh deadlines and cooldowns, Caddy `Cache-Control` header precedence, API CSP and method limits, pinned Python dependencies, container resource limits, and a 7-day `/map/cell` window cap. Early notes for the next major chapter live in **[v2.0 opportunities](docs/V2.0_OPPORTUNITIES.md)**.
+The live dashboard runs **[v1.5.3](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v1.5.3)** ([validation and rollout](docs/V1.5.3_VALIDATION.md#production-rollout)), a focused security and resilience maintenance release fixing Leaflet tooltip HTML handling, wire-byte response caps, upstream refresh deadlines and cooldowns, Caddy `Cache-Control` header precedence, API CSP and method limits, pinned Python dependencies, container resource limits, and a 7-day `/map/cell` window cap.
+
+This working tree also contains the **local v2.0.0 candidate** (not yet deployed to Azure; migration `0017_gkg_context`). It adds:
+
+- **Pre-filter coverage ratios** (`distinct_hosts`, `records_per_url`) on `/coverage` and `/briefing` so you can separate link duplication from outlet breadth.
+- **GKG tone and theme flags** (`gkg_tone`, `gkg_themes`, `gkg_slot`) parsed from the English GKG archive the headline worker already downloads ([method and local replay](docs/V2_GKG.md)).
+- **Short-window comparisons and shared reporting** — 3- and 6-hour same-hour comparisons plus weekly baselines in `/history` (`short_windows`), and a `Shared URLs` map overlay (`GET /shared-reporting`) connecting countries coded in the same article ([signals and SQL timings](docs/V2_SIGNALS.md)).
+- **Host-pickup timelines and boilerplate guards** in the Latest Batch Feed, keeping single-host templates out of grouped evidence without hiding any original link ([story timeline notes](docs/V2_STORIES.md)).
+- **Expanded World Window** with live GOES-19/GOES-18 GeoColor views, DSCOVR EPIC, NASA EONET natural events (with map overlay), USGS M4.5+ earthquakes, NOAA airport weather, US NWS severe/extreme alerts, Launch Library 2 targets, and external watch links.
+
+See **[v2.0 validation](docs/V2_VALIDATION.md)** for candidate checks and **[v2.0 opportunities](docs/V2.0_OPPORTUNITIES.md)** for the earlier research note.
 
 ## What you can explore
 
@@ -38,6 +48,7 @@ I run the application on an Azure Ubuntu VM (IaaS) and use a separate managed Az
 | How to run and test the project yourself | [Local setup](docs/LOCAL_DEVELOPMENT.md) |
 | Request parameters and response shapes | [API reference](docs/API_REFERENCE.md) |
 | Azure setup, roles, monitoring, backups, and recovery | [Deployment guide](docs/DEPLOYMENT.md) |
-| What was verified at each release | [v1.1](docs/V1.1_VALIDATION.md) · [v1.2 production](docs/V1.2_PRODUCTION_VALIDATION.md) · [v1.3 local](docs/V1.3_VALIDATION.md) · [v1.3 Linux](docs/V1.3_LINUX_VALIDATION.md) · [v1.3 production](docs/V1.3_PRODUCTION_VALIDATION.md) · [v1.4](docs/V1.4_VALIDATION.md#production-rollout) · [v1.5.0](docs/V1.5_VALIDATION.md#production-rollout) · [v1.5.1](docs/V1.5.1_VALIDATION.md#production-rollout) · [v1.5.2](docs/V1.5.2_VALIDATION.md#production-rollout) · [v1.5.3](docs/V1.5.3_VALIDATION.md#production-rollout) · [v2.0 ideas](docs/V2.0_OPPORTUNITIES.md) |
+| What was verified at each release | [v1.1](docs/V1.1_VALIDATION.md) · [v1.2 production](docs/V1.2_PRODUCTION_VALIDATION.md) · [v1.3 local](docs/V1.3_VALIDATION.md) · [v1.3 Linux](docs/V1.3_LINUX_VALIDATION.md) · [v1.3 production](docs/V1.3_PRODUCTION_VALIDATION.md) · [v1.4](docs/V1.4_VALIDATION.md#production-rollout) · [v1.5.0](docs/V1.5_VALIDATION.md#production-rollout) · [v1.5.1](docs/V1.5.1_VALIDATION.md#production-rollout) · [v1.5.2](docs/V1.5.2_VALIDATION.md#production-rollout) · [v1.5.3](docs/V1.5.3_VALIDATION.md#production-rollout) · [v2.0 candidate](docs/V2_VALIDATION.md) |
+| v2.0 design & measurement notes | [GKG context](docs/V2_GKG.md) · [Short windows & shared reporting](docs/V2_SIGNALS.md) · [Story timeline & guards](docs/V2_STORIES.md) · [v2.0 ideas](docs/V2.0_OPPORTUNITIES.md) |
 | How I investigated source quality and headlines | [News relevance audit](docs/NEWS_RELEVANCE_AUDIT.md) · [Feed research](docs/V1.3_FEED_RESEARCH.md) · [Related coverage](docs/V1.3_RELATED_FOLLOWUP.md) |
 | Production health and security maintenance | [December 2 audit](docs/2026-12-02_PRODUCTION_HEALTH_AUDIT.md) · [Security and maintenance](docs/SECURITY.md) |

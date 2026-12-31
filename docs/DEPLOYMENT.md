@@ -5,9 +5,9 @@ See the [Azure runbook](#azure-production-deployment) for the deployed services,
 rollout commands, and security checks. Hosting estimates are in USD and were
 checked November 23, 2026. Taxes, domain renewals, and usage overages may add cost.
 
-Production uses migration revision `0016_country_profile`. See the
+Production uses migration revision `0016_country_profile` (live **`v1.5.3`**). The local **`v2.0.0` candidate** in this working tree introduces additive revision `0017_gkg_context` — see [v2.0.0 local candidate migration and rollback](#v200-local-candidate-migration-and-rollback-0017_gkg_context) below and [V2_VALIDATION.md](V2_VALIDATION.md). See the
 [v1.3 procedure](#v13-enrichment-and-recovery) for rollout and recovery and the
-[production report](V1.3_PRODUCTION_VALIDATION.md) for the current stage,
+[production report](V1.3_PRODUCTION_VALIDATION.md) for the v1.3 stage,
 measured cutover, and deployed images. The [v1.2 report](V1.2_PRODUCTION_VALIDATION.md)
 preserves the earlier backfill and category migration evidence.
 
@@ -365,7 +365,7 @@ temporary work files. Record Azure Storage Used and WAL usage before the
 migration. Leave several GiB of headroom above the expected table size.
 Production rehearsal and image approval come before rollout.
 
-*Historical v1.1 record.* Production now runs [v1.4.0](V1.4_VALIDATION.md#production-rollout). The v1.1 cutover used the existing Compose project named `app`, with its scanned source bundle saved at `/home/gnmops/gnm-deploy/candidates/410b11b/src`. The v1.1 instructions below are preserved as historical rollback reference; see the [validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery rehearsal, and measured release results.
+*Historical v1.1 record.* Production now runs [v1.5.3](V1.5.3_VALIDATION.md#production-rollout). The v1.1 cutover used the existing Compose project named `app`, with its scanned source bundle saved at `/home/gnmops/gnm-deploy/candidates/410b11b/src`. The v1.1 instructions below are preserved as historical rollback reference; see the [validation report](V1.1_VALIDATION.md) for the exact image IDs, recovery rehearsal, and measured release results.
 
 ### Prepare and apply
 
@@ -677,6 +677,8 @@ There is no schema change from v1.5.0. Keep revision `0016_country_profile`, bot
 4. If recovery is needed, roll back to the `gnm-v151-rollback` tags using `--no-build --pull never`.
 
 
+## v1.5.0 cutover and rollback
+
 There is no schema change from v1.4.0. Keep revision `0016_country_profile`, both workers, the existing roles, retention settings, hardened overlay, and Caddy certificate volumes.
 
 1. Preserve the verified v1.4.0 images (`global-news-monitor-backend` and `app-web`) under rollback tags and save the Compose source and protected configuration. Confirm disk room for both image sets before loading.
@@ -684,3 +686,42 @@ There is no schema change from v1.4.0. Keep revision `0016_country_profile`, bot
 3. Update `api` first with `up -d --no-build --pull never api`, verify `/api/health`, `/api/health/ready`, and OpenAPI `1.5.0`, then update `web`. Drain and replace `scheduler` and `article_enrichment` between passes so no collectors overlap, verifying all four containers run the approved image IDs.
 4. Confirm HTTPS, CSP/HSTS/`no-store` headers, bundled photos and assets, `/api/briefing` vs `/api/coverage` parity, `/history` fixed weekly baseline, and at least two consecutive automatic Events exports plus passing enrichment passes.
 5. If checks fail, revert `web` first if the issue is UI-only, or stop candidate workers and restore the saved v1.4.0 image tags and configuration with `--no-build --pull never`, keeping `0016` and all newly ingested rows intact.
+
+## v2.0.0 local candidate migration and rollback (`0017_gkg_context`)
+
+**Status:** local candidate only. Live Azure production remains on **`v1.5.3`** (`0016_country_profile`). Explicit owner authorization is required before any production backup download, Azure migration, deployment, or merge to `main`. See [V2_VALIDATION.md](V2_VALIDATION.md) for local verification and [V2_GKG.md](V2_GKG.md) for the replay numbers.
+
+### What changes in the database
+
+Revision [`0017_gkg_context`](../migrations/versions/0017_gkg_context.py) adds three nullable columns to `article_metadata`:
+
+- `gkg_slot timestamptz`
+- `gkg_tone real` (`CHECK (gkg_tone BETWEEN -100 AND 100) NOT VALID`)
+- `gkg_theme_mask smallint` (`CHECK (gkg_theme_mask BETWEEN 0 AND 4095) NOT VALID`)
+
+Key operational properties:
+- Takes a brief exclusive table lock on `article_metadata` (`PGOPTIONS='-c lock_timeout=5s'`), **without** scanning existing rows because the constraints use `NOT VALID`.
+- Existing rows start as `NULL` (unknown context). There is no bulk backfill, no new index, and no new database role or grant (`gnm_read`, `gnm_write`, and `gnm_article` remain unchanged).
+- When populated, the three columns add 14 bytes of field values per row before alignment, row overhead, WAL, and vacuum (~5.8 MiB of field values for 435,000 rows as an estimate, not measured disk growth).
+- `deploy/compose.azure.yaml` and `deploy/Caddyfile` are unchanged from `v1.5.3` (same resource limits, `GNM_DISABLE_DOCS=true`, read-only API FS, deferred `header ?Cache-Control "no-store"`, CSP, and `GET`/`HEAD` limit).
+- New upstream outbound destinations from `api` (`src/api/observations.py`): `eonet.gsfc.nasa.gov`, `api.weather.gov`, `ll.thespacedevs.com`, and `cdn.star.nesdis.noaa.gov` — all fixed literal HTTPS URLs, raw-wire-byte capped, `12 s` deadline, and cooldown-protected.
+
+### Before an approved cutover
+
+1. Record the live `v1.5.3` baseline (`alembic_version = 0016_country_profile`, image IDs, Compose files, disk headroom, and scheduler/enrichment status). Preserve `v1.5.3` images under rollback tags.
+2. Take a fresh protected logical backup using a PostgreSQL 17 client with hostname-verified TLS. Restore it into an isolated local database and rehearse `python -m src.main migrate` (`0016` → `0017`), role permission checks, `/shared-reporting`, `/history` (`short_windows`), `/coverage`, `/briefing`, and `article_enrichment` writing the new columns. Never run pytest against the restored backup copy.
+3. Build Linux AMD64 images from the approved commit, record SHA-256 checksums, and run Trivy `--ignore-unfixed --exit-code 1` on the exact deployable image archives before transfer.
+4. During the approved window, stop `article_enrichment` (so no writer holds `article_metadata`), run Alembic as the database owner with `PGOPTIONS='-c lock_timeout=5s'`, confirm `alembic_version = 0017_gkg_context`, verify the three nullable columns and `NOT VALID` constraints exist, then replace `api`, `web`, and `article_enrichment` (and `scheduler` if backend image changes) with `--no-build --pull never` so collectors never overlap.
+5. Verify HTTPS, `/api/health`, `/api/health/ready`, `/openapi.json` (`2.0.0`), `/api/history` (`short_windows`), `/api/shared-reporting`, `/api/coverage` and `/api/briefing` ratios, World Window feeds (`stale`/`Retry-After` behavior), at least two consecutive Events exports, and a passing `article_enrichment` cycle populating `gkg_slot`/`gkg_tone`/`gkg_theme_mask`.
+
+### Application rollback — keep schema `0017_gkg_context`
+
+**Keep `0017_gkg_context` in place for an application rollback to `v1.5.3`.** The three new columns are nullable and additive, so `v1.5.3` continues reading and writing `article_metadata` without errors. If the older `v1.5.3` `article_enrichment` worker updates a title for an existing URL, `metadata_slot` advances while `gkg_slot` stays behind; the `v2.0.0` API hides context whenever `m.gkg_slot != m.metadata_slot` so stale tone/themes never leak after re-upgrading.
+
+To roll back the application: stop `article_enrichment`, retag the saved `v1.5.3` backend and web images under the Compose project names, restart with `--no-build --pull never`, and verify readiness plus two clean worker cycles.
+
+A schema downgrade (`python -m alembic downgrade 0016_country_profile`) is **optional** and drops the three derived columns (`gkg_theme_mask`, `gkg_tone`, `gkg_slot`). Only run it with all `v2.0.0` readers and the `article_enrichment` writer stopped first.
+
+### Local Docker housekeeping
+
+Use [`scripts/gnm_docker.ps1`](../scripts/gnm_docker.ps1) (`status`, `quiet`, `preview-up`, `preview-down`, `test-up`) for day-to-day local containers — it only inspects, starts, or stops containers and never removes volumes, images, or backups. Keep old `restart: unless-stopped` stacks (such as `gnm-v13-dec04-rehearsal`) stopped when idle so they do not duplicate Azure GDELT ingestion or consume WSL memory.

@@ -1,6 +1,6 @@
 # Global News Monitor API
 
-**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. The live API reports `1.5.3`: it builds on the v1.5.1–v1.5.2 endpoints and adds a `7-day` cap + exact coordinate snapping on `GET /map/cell`, `image_url` `?v={image_id}` cache-busting, `Retry-After` on cold observation `503`s, expanded `TIMED_ROUTES` telemetry, and `GNM_DISABLE_DOCS=true` on Azure (`/docs` and `/redoc` return `404` while `/openapi.json` stays available). See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row).
+**How requests fit together.** When a reader changes a filter, React calls these endpoints through Caddy. FastAPI validates the shared filters, queries PostgreSQL, and returns JSON. The two collectors run independently of this request path. **Live Azure production runs `1.5.3`** (with `GNM_DISABLE_DOCS=true`, so `/docs` and `/redoc` return `404` while `/openapi.json` stays available). **This local candidate reports `2.0.0`**: it keeps every `1.5.3` endpoint and safeguard and adds `GET /shared-reporting`, `short_windows` on `/history`, `distinct_hosts` and `records_per_url` on `/coverage` and `/briefing`, optional GKG context fields (`gkg_slot`, `gkg_tone`, `gkg_themes`) on articles, and new cached World Window observation feeds (`/observations/events`, `/observations/alerts`, `/observations/launches`, `/observations/goes/{sector}`, and `/observations/goes/{sector}/file`). See the [technical walkthrough](TECHNICAL_WALKTHROUGH.md#from-an-export-to-a-dashboard-row) and [v2.0 validation](V2_VALIDATION.md).
 
 The browser reads this FastAPI service through the same origin in production. Endpoint paths below are relative to FastAPI. The public site and local Vite proxy prefix them with `/api`.
 
@@ -38,10 +38,16 @@ classification labels and source links as references to the reporting used by GD
 | `GET /observations/weather` | None (fixed 8-airport NOAA METAR request, 15-min cache, 30s failure cooldown in `v1.5.3`) | `checked_at`, `stale`, `source_url`, and station temperatures with `obsTime` UTC (`503` + `Retry-After` on cold failure) |
 | `GET /observations/earthquakes` | None (fixed USGS M4.5+ 24h GeoJSON feed, 5-min cache, 30s failure cooldown in `v1.5.3`) | `checked_at`, `stale`, `source_url`, and up to 25 newest events with official USGS links (`503` + `Retry-After` on cold failure) |
 | `GET /observations/earth-image` | None (fixed NASA EPIC natural metadata, 6-h cache, 30s failure cooldown in `v1.5.3`) | `checked_at`, `stale`, `image_id`, metadata `captured_at` UTC, credit, and same-origin `image_url` (`?v={image_id}` in `v1.5.3`) |
-| `GET /observations/earth-image/file` | None | Cached NASA EPIC JPEG thumbnail served same-origin with `Cache-Control: public, max-age=3600` and `nosniff` |
+| `GET /observations/earth-image/file` | Optional `v` (`image_id` check in `v2.0.0`) | Cached NASA EPIC JPEG thumbnail served same-origin with `Cache-Control: public, max-age=3600` and `nosniff` (`503` + `Retry-After` if cold or `v` mismatches) |
+| `GET /observations/events` *(v2.0.0)* | None (NASA EONET v3 open events, 30-day sample, max 20, 30-min cache, 512 KiB cap, 300s failure cooldown) | `checked_at`, `stale`, `source_url`, and open natural event points with NASA Worldview links (`503` + `Retry-After` on cold failure) |
+| `GET /observations/alerts` *(v2.0.0)* | None (US NWS active alerts, `Extreme`/`Severe` + `Immediate`, max 10, 5-min cache, 1,536 KiB cap, 300s cooldown) | `checked_at`, `stale`, `source_url`, and non-expired alert items filtered at read time (`503` + `Retry-After` on cold failure) |
+| `GET /observations/launches` *(v2.0.0)* | None (Launch Library 2 upcoming, max 5, 30-min cache, 128 KiB cap, 900s cooldown for 15 req/hr quota) | `checked_at`, `stale`, `source_url`, and target `net` + `precision` (`503` + `Retry-After` on cold failure) |
+| `GET /observations/goes/{sector}` *(v2.0.0)* | `sector`: `east` (GOES-19) or `west` (GOES-18); 30-min cache, 768 KiB JPEG cap, 600s cooldown | `checked_at`, `published_at` (`Last-Modified` or null), `stale`, `image_url` (`?v={sha256[:20]}`), and `source_url` |
+| `GET /observations/goes/{sector}/file` *(v2.0.0)* | Required `v` matching cached frame ID (never refetches) | Cached NOAA/CIRA GeoColor 678×678 JPEG with `Cache-Control: public, max-age=3600` and `nosniff` (`404` on miss/mismatch) |
+| `GET /shared-reporting` *(v2.0.0)* | Shared filters (global sample before applying `country`) | `inspected`, `truncated`, `since`, `broad_urls`, and up to 8 country `pairs` sharing exact URLs |
 | `GET /countries` | None | Static catalogue of FIPS event geography codes |
 | `GET /country-profile` | Shared filters with a required mapped `country`, `include_sources=false` to skip domain counts | Leading location names and, by default, source domains by record count |
-| `GET /history` | Shared country and category filters and selected end | Coverage, matched comparisons, category changes, daily trend, and anomaly status |
+| `GET /history` | Shared country and category filters and selected end | Coverage, `short_windows` (3h/6h, *v2.0.0*), matched 24h/7d comparisons, category changes, daily trend, and anomaly status |
 | `GET /briefing` | Shared time, `country`, and `category` filters, optional `include_geography=true` (`domain`, `order`, `page`, `q` ignored) | Up to 240 titled URLs in descending order of latest record time (`country_code` omitted unless `include_geography=true`) |
 | `GET /coverage` | Shared filters, optional source `domain`, `order=recent` (default) or `varied`, v1.3 optional `q` and `page` | Counts, up to eight leading domains, and up to 12 original links per page |
 | `GET /health/monitor` | None | Scheduler heartbeat, freshness, and overdue export slots |
@@ -53,7 +59,15 @@ The existing `/latest`, `/stats`, `/health`, and `/health/ready` routes retain
 their response shapes.
 
 Coverage articles also return nullable `title`, `language`,
-and `title_source` (`gdelt_gkg`). The optional `q` searches available titles in
+and `title_source` (`gdelt_gkg`). In `v2.0.0`, the top-level response also adds
+pre-filter `distinct_hosts` (distinct lowercased hostnames across valid URLs in
+the inspected slice) and `records_per_url` (`linked_records / unique_urls`, or
+`null` when `unique_urls` is `0`). Articles also include nullable GKG context
+fields when `gkg_slot` matches `metadata_slot`: `gkg_slot` (source GKG archive
+timestamp), `gkg_tone` (document tone from −100 to +100, measuring word balance
+rather than event severity), and `gkg_themes` (up to four curated topic labels
+in a fixed display order; `[]` when themes were readable with no selected tags,
+`null` when missing or unreadable). See [GKG context notes](V2_GKG.md). The optional `q` searches available titles in
 the ordinary inspected slice and selected domain, with at most 80 characters
 and ten whitespace-delimited terms. Search uses PostgreSQL's simple tokenization
 and requires all parsed terms. `search_matches` reports the number of matching
@@ -182,10 +196,19 @@ only exist where the 17-day event detail is retained.
 
 The JSON shape matches `/coverage`. The following distinctions matter.
 
-- `inspected_records`, `linked_records`, `earliest_inspected`, `truncated`, `unique_urls`, `source_urls`, `titled_urls` and `domains` describe the full inspected slice of up to 20,000 matching records. `source_urls` equals `unique_urls` here. `search_matches` is null.
-- `articles` contains the newest 240 distinct trimmed URLs with a title, or fewer if unavailable. Each URL is represented by its latest matching event, ordered by `event_time_utc` then `event_id`, both descending. The article fields have the same meaning as on `/coverage`. The latest stored GKG title can change after the record arrived.
+- `inspected_records`, `linked_records`, `earliest_inspected`, `truncated`, `unique_urls`, `distinct_hosts` *(v2.0.0)*, `records_per_url` *(v2.0.0)*, `source_urls`, `titled_urls` and `domains` describe the full inspected slice of up to 20,000 matching records. `source_urls` equals `unique_urls` here. `search_matches` is null.
+- `articles` contains the newest 240 distinct trimmed URLs with a title, or fewer if unavailable. Each URL is represented by its latest matching event, ordered by `event_time_utc` then `event_id`, both descending. The article fields have the same meaning as on `/coverage` (including nullable `gkg_slot`, `gkg_tone`, and `gkg_themes` in `v2.0.0`). The latest stored GKG title and context can change after the record arrived.
 - `has_more` is true if more than 240 titled URLs qualified. It can be true when `truncated` is false. A successful response with an empty array can have records, links or both. A failed database request returns HTTP 503.
 - The browser checks links before display. It uses only the usable headline sample for [matching and source concentration](TECHNICAL_WALKTHROUGH.md#reading-the-headlines-together).
+
+### v2.0.0 candidate additions
+
+Live Azure production stays on `1.5.3`. The local `2.0.0` candidate adds the following backwards-compatible fields and routes (all verified locally in [V2_VALIDATION.md](V2_VALIDATION.md)):
+
+- **`GET /history` → `short_windows`:** array of two objects (`hours: 3` and `hours: 6`), each containing `{hours, comparison, anomaly}`. Both windows end at the last elapsed UTC hour at or before the selected `end` and compare against the same UTC hours one day earlier (using two adjacent 3-hour blocks per anchor in one SQL call covering 84 hours of summaries). Weekly anomaly scoring uses the prior 1–12 weeks at the same UTC weekday, hour, and duration with the existing gates (`>= 8` complete compatible weeks, median `>= 20`, score `>= 3.5`, excess `>= 20`, `>= 50%` over median). [Details and SQL checks](V2_SIGNALS.md).
+- **`GET /shared-reporting`:** samples the newest **5,000** worldwide records for the selected time window and optional `category` (probing 5,001 to set `truncated`). It groups valid trimmed URLs by mapped FIPS event-location codes, drops URLs spanning more than **6** mapped codes (`broad_urls`), and filters pairs by `country` *after* grouping so the partner country is preserved. Returns `inspected`, `truncated`, `since` (oldest sampled record time or `null`), `broad_urls`, and up to 8 `pairs` ordered by `(-urls, codes)`. Each pair has `codes` (two-element list), `names`, `urls`, `hosts`, and up to 3 `examples` (`{url, host}`).
+- **`GET /coverage` and `GET /briefing` ratios + GKG context:** top-level `distinct_hosts` and `records_per_url` describe the inspected pool before title, search, domain, sort, or page filters. Each article adds nullable `gkg_slot`, `gkg_tone`, and `gkg_themes` (masked to `null` whenever `gkg_slot != metadata_slot`).
+- **World Window observation routes:** `/observations/events` (NASA EONET v3), `/observations/alerts` (US NWS active severe/extreme immediate notices), `/observations/launches` (The Space Devs Launch Library 2 upcoming targets), `/observations/goes/{sector}` (`east` / `west`), and `/observations/goes/{sector}/file?v=<token>`. All reuse fixed literal HTTPS URLs, `Accept-Encoding: identity`, no redirects, raw wire-byte caps, `12 s` refresh deadlines, per-feed cooldowns (`300 s` events/alerts, `600 s` GOES, `900 s` launches, `30 s` weather/quakes/EPIC), stale-if-error fallback, and cold HTTP `503` with `Retry-After`. The EPIC file route also accepts optional `v` matching `image_id`.
 
 ### v1.4 additions
 

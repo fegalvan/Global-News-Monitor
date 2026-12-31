@@ -74,7 +74,7 @@ def test_disable_docs_env_hides_swagger_and_redoc(monkeypatch):
             assert client.get("/docs").status_code == 404
             assert client.get("/redoc").status_code == 404
             assert client.get("/openapi.json").status_code == 200
-            assert client.get("/openapi.json").json()["info"]["version"] == "1.5.3"
+            assert client.get("/openapi.json").json()["info"]["version"] == "2.0.0"
     finally:
         monkeypatch.delenv("GNM_DISABLE_DOCS", raising=False)
         importlib.reload(sys.modules[main.__name__])

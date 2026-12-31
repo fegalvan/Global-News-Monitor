@@ -822,6 +822,7 @@ def test_news_coverage_groups_exact_urls_and_checks_scope(dashboard_client, pg_c
     assert response.status_code == 200, response.text
     body = response.json()
     assert (body["inspected_records"], body["linked_records"], body["unique_urls"], body["truncated"]) == (10, 4, 3, False)
+    assert body["records_per_url"] == 4 / 3 and body["distinct_hosts"] == 2
     assert body["domains"][0] == {"domain": "example.com", "articles": 2, "records": 3}
     first = body["articles"][0]
     assert (first["url"], first["record_count"], first["category"]) == (source, 2, "diplomacy")
@@ -834,6 +835,15 @@ def test_news_coverage_groups_exact_urls_and_checks_scope(dashboard_client, pg_c
     """, (source, source, start, start))
     found = dashboard_client.get("/coverage", params={**filters, "q": "café construction"}).json()
     assert found["unique_urls"] == 3 and found["search_matches"] == 1
+    assert found["distinct_hosts"] == 2 and found["records_per_url"] == 4 / 3
+    assert found["articles"][0]["gkg_slot"] is None
+    pg_connection.execute("UPDATE article_metadata SET gkg_slot = metadata_slot, gkg_tone = 0, gkg_theme_mask = 4")
+    tagged = dashboard_client.get("/briefing", params=filters).json()["articles"][0]
+    assert tagged["gkg_tone"] == 0 and tagged["gkg_themes"] == ["Elections"]
+    assert datetime.fromisoformat(tagged["gkg_slot"]) == start and "gkg_theme_mask" not in tagged
+    pg_connection.execute("UPDATE article_metadata SET metadata_slot = metadata_slot + interval '15 minutes'")
+    rolled_back = dashboard_client.get("/coverage", params=filters).json()["articles"][0]
+    assert all(rolled_back[key] is None for key in ("gkg_slot", "gkg_tone", "gkg_themes"))
     assert [(a["url"], a["title"], a["title_source"]) for a in found["articles"]] == [
         (source, "Café construction starts", "gdelt_gkg")
     ]
@@ -878,13 +888,20 @@ def test_enrichment_retries_without_changing_event_checkpoint(pg_connection, mon
 
     title = "Newer headline"
     monkeypatch.setattr(enrichment, "download_bounded", lambda *args: None)
-    monkeypatch.setattr(enrichment, "read_matching_titles", lambda spool, urls: {url: (title, None, urls[url])})
+    tone = -2.5
+    monkeypatch.setattr(enrichment, "read_matching_titles", lambda spool, urls: {
+        url: enrichment.TitleMatch(title, None, urls[url], tone, 3),
+    })
     assert enrichment.enrich_slot(pg_connection, None, later) == ("completed", 1)
     title = "Older headline"
+    tone = 3.5
     assert enrichment.enrich_slot(pg_connection, None, slot) == ("completed", 1)
     assert enrichment.enrich_slot(pg_connection, None, slot) == ("completed", 1)
     assert pg_connection.execute("SELECT title, metadata_slot FROM article_metadata").fetchall() == [
         {"title": "Newer headline", "metadata_slot": later},
+    ]
+    assert pg_connection.execute("SELECT gkg_slot, gkg_tone, gkg_theme_mask FROM article_metadata").fetchall() == [
+        {"gkg_slot": later, "gkg_tone": -2.5, "gkg_theme_mask": 3},
     ]
     assert pg_connection.execute("SELECT raw_payload FROM raw_events").fetchall() == [{"raw_payload": event["raw_payload"]}]
 

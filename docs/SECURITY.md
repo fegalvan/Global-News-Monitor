@@ -42,6 +42,17 @@ References: [Cloudflare WAF](https://developers.cloudflare.com/waf/) · [Primary
 
 For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs **[v1.5.3](V1.5.3_VALIDATION.md#production-rollout)**.
 
+## v2.0.0 local candidate review
+
+The local `v2.0.0` candidate ([validation](V2_VALIDATION.md)) is **not** deployed to Azure. It keeps every `v1.5.3` container, database role, TLS, CSP, method-limit, and Caddy header safeguard in place (`deploy/compose.azure.yaml` and `deploy/Caddyfile` are unchanged from `v1.5.3`). Specific security boundaries added or extended in `v2.0.0`:
+
+- **New observation upstreams (`src/api/observations.py`):** `/observations/events` (NASA EONET v3, 512 KiB cap, 300s cooldown), `/observations/alerts` (US NWS, 1,536 KiB cap, 300s cooldown), `/observations/launches` (Launch Library 2, 128 KiB cap, 900s cooldown), and `/observations/goes/{sector}` (NOAA/CIRA GeoColor, 768 KiB JPEG cap + magic-byte and `image/jpeg` content-type check, 600s cooldown) all use fixed literal HTTPS URLs with no request-built targets, `follow_redirects=False`, no forwarded client headers/cookies, `Accept-Encoding: identity`, streamed raw wire-byte caps, `12 s` outer timeout, and `Retry-After` on cold `503`. External links are constructed strictly from validated IDs/slugs/coordinates (NASA Worldview, `api.weather.gov/alerts/{id}`, `spacelaunchnow.app/launch/{slug}/`) rather than trusting arbitrary URLs from upstream JSON.
+- **GOES/EPIC frame pinning:** `/observations/goes/{sector}/file?v=<sha256[:20]>` only serves bytes matching the currently cached version token and never triggers an upstream fetch (`404` on miss/mismatch). `/observations/earth-image/file` also accepts optional `v` matching `image_id`. Both serve `Cache-Control: public, max-age=3600` and `X-Content-Type-Options: nosniff`, relying on Caddy's deferred `header ?Cache-Control "no-store"`.
+- **DOM-safe map overlays (`frontend/src/MapEvidence.tsx`):** tooltips and popups for `Shared URLs` polylines and `NASA EONET` markers build DOM elements with `textContent` and validate outbound links through `sourceLink()`.
+- **Bounded GKG parsing (`src/domain/gkg_context.py`):** `theme_mask()` rejects fields over 65,536 bytes and uses a bounded regex instead of materializing huge lists; `document_tone()` rejects fields over 256 bytes, checks the exact comma count (`6`), and enforces `[-100, 100]`. Migration `0017_gkg_context` adds `NOT VALID` `CHECK` constraints so new writes cannot violate bounds and requires no new database role grants.
+- **Bounded shared reporting (`src/ingestion/shared_reporting.py`):** uses parameterized SQL, `RECORD` cap `5,000` (probing `5,001`), `OFFSET 0` lateral lookup on `raw_events` primary key, and excludes URLs spanning >6 mapped countries.
+- **Candidate image/dependency status:** no new Python or npm runtime packages are introduced in `v2.0.0`. Production cutover still requires fresh image builds, SHA-256 verification, Trivy `--ignore-unfixed` scan, and isolated backup restore rehearsal as outlined in [DEPLOYMENT.md](DEPLOYMENT.md#v200-local-candidate-migration-and-rollback-0017_gkg_context).
+
 ## v1.5.3 security & resilience release
 
 The `v1.5.3` release (live on Azure December 31, 2026) fixes and verifies:

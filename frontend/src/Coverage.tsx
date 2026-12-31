@@ -92,6 +92,8 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
         <div className="coverage-content">
           {filters && <p className="coverage-note">{utc(filters.start)} to {utc(filters.end)}</p>}
           <p className="coverage-counts">
+            <span><strong>{count(summary.distinct_hosts)}</strong> hostnames</span>
+            {summary.records_per_url != null && <span><strong>{summary.records_per_url.toFixed(2)}</strong> linked records per URL</span>}
             <span><strong>{count(summary.unique_urls)}</strong> distinct article links</span>
             <span><strong>{count(summary.linked_records)}</strong> of {count(summary.inspected_records)} inspected records with links</span>
           </p>
@@ -190,6 +192,9 @@ export function Coverage({ filters, placeName, scope, refresh, unavailable, requ
                       {article.title && <small>Page title from the GDELT Global Knowledge Graph</small>}
                       <small>Location in record: {article.location_name || article.country_name} · {precisionLabels[article.geographic_precision]}</small>
                       <small>Named in record: {[article.actor1_name, article.actor2_name].filter(Boolean).join(' / ') || 'Unavailable'}</small>
+                      {article.gkg_themes?.length ? <small>GKG themes · {article.gkg_themes.join(' · ')}</small> : null}
+                      {article.gkg_tone != null && <small>GKG tone {article.gkg_tone.toFixed(1)} · positive minus negative word percentage, not event severity</small>}
+                      {article.gkg_slot && <small>GKG batch · {utc(article.gkg_slot)}</small>}
                       {article.gdelt_id && <small>GDELT ID {article.gdelt_id}{article.event_code && ` · CAMEO ${article.event_code}`}</small>}
                     </details>
                   </li>

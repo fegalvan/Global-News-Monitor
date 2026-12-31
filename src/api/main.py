@@ -26,7 +26,7 @@ from src.main import (
 _disable_docs = os.getenv("GNM_DISABLE_DOCS", "").strip().lower() in ("1", "true", "yes")
 app = FastAPI(
     title="Global News Monitor API",
-    version="1.5.3",
+    version="2.0.0",
     docs_url=None if _disable_docs else "/docs",
     redoc_url=None if _disable_docs else "/redoc",
 )
@@ -38,6 +38,9 @@ TIMED_ROUTES = {
     "/country-profile", "/coverage", "/briefing", "/countries",
     "/freshness", "/health/monitor", "/health/ready",
     "/latest", "/stats", "/spikes", "/tension",
+    "/shared-reporting", "/observations/events", "/observations/alerts", "/observations/launches",
+    "/observations/goes/east", "/observations/goes/west",
+    "/observations/goes/east/file", "/observations/goes/west/file",
     "/observations/weather", "/observations/earthquakes",
     "/observations/earth-image", "/observations/earth-image/file",
 }

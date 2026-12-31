@@ -152,6 +152,38 @@ def reporting_anomaly(current: dict, baseline: list[dict]) -> dict:
     }
 
 
+def short_windows(connection, end: datetime, country: str | None, category: str | None,
+                  boundary: datetime | None) -> list[dict]:
+    """Compare the same hours yesterday, separately scoring against prior weeks."""
+    ends = [end, end - timedelta(days=1)] + [end - timedelta(weeks=n) for n in range(1, 13)]
+    # Read two adjacent three-hour blocks per anchor once. A missing earlier
+    # export invalidates the six-hour window without hiding the latest three.
+    block = timedelta(hours=3)
+    windows = [(stop - block, stop) for anchor in ends for stop in (anchor, anchor - block)]
+    blocks = fetch_periods(connection, windows, country, category)
+    latest = blocks[::2]
+    combined = [
+        {"start": earlier["start"], "end": later["end"],
+         **{key: earlier[key] + later[key] for key in ("expected", "completed", "observed", "retained")}}
+        for later, earlier in zip(latest, blocks[1::2], strict=True)
+    ]
+
+    def comparable(period: dict) -> bool:
+        return not category or boundary is None or period["start"] >= boundary
+
+    result = []
+    for hours, periods in ((3, latest), (6, combined)):
+        current, previous, *weekly = periods
+        comparison = compare_periods(current, previous)
+        if not comparable(previous):
+            comparison.update(category_rules_changed=True, absolute_change=None, percent_change=None)
+        anomaly = reporting_anomaly(current, [p for p in weekly if comparable(p)])
+        if not comparable(current):
+            anomaly.update(status="category_rules_changed", observed=None, score=None)
+        result.append({"hours": hours, "comparison": comparison, "anomaly": anomaly})
+    return result
+
+
 def fetch_history(connection, end: datetime, country: str | None, category: str | None) -> dict:
     end = end.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
     boundary = fetch_one(connection, """
@@ -195,6 +227,7 @@ def fetch_history(connection, end: datetime, country: str | None, category: str 
     return {
         "comparison_24h": comparison_24h,
         "comparison_7d": comparison_7d,
+        "short_windows": short_windows(connection, end, country, category, boundary),
         "anomaly": anomaly,
         "daily": daily[6:],
         "category_history_from": boundary,

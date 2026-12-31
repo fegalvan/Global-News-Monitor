@@ -19,6 +19,7 @@ const screens = [
   { id: 'indicators', label: 'Trends', icon: Activity },
   { id: 'coverage', label: 'Coverage', icon: Newspaper },
   { id: 'events', label: 'Records', icon: List },
+  { id: 'observations', label: 'World Window', icon: Globe2 },
 ]
 
 function buildSelectionUrl(country: string, category: string, mode: string, custom: Window | null, keepHeadline = true) {
@@ -50,7 +51,7 @@ export default function App() {
   const [countryQuery, setCountryQuery] = useState('')
   const [countryLookupError, setCountryLookupError] = useState('')
   const [headlineJump, setHeadlineJump] = useState('')
-  const [mobileHeroTab, setMobileHeroTab] = useState<'map' | 'feed'>('map')
+  const [mobileHeroTab, setMobileHeroTab] = useState<'map' | 'feed'>(() => location.hash === '#briefing' ? 'feed' : 'map')
   const [viewRegion, setViewRegion] = useState('global')
   const [clockUtc, setClockUtc] = useState(() => new Date().toISOString().slice(11, 19) + ' UTC')
   const [mapResetToken, setMapResetToken] = useState(0)
@@ -92,7 +93,11 @@ export default function App() {
   const countryName = countries.find((row) => row.country_code === country)?.country_name ?? country
 
   useEffect(() => {
-    const updateNavigation = () => setNavigation(location.hash.slice(1) || 'overview')
+    const updateNavigation = () => {
+      setNavigation(location.hash.slice(1) || 'overview')
+      if (location.hash === '#briefing') setMobileHeroTab('feed')
+      if (!location.hash || location.hash === '#overview') setMobileHeroTab('map')
+    }
     const restoreSelection = () => {
       updateNavigation()
       isPopping.current = true
@@ -253,7 +258,7 @@ export default function App() {
               <path d="M5.8 16h20.4" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </div>
-          <span><span className="brand-full">Global News Monitor</span><span className="brand-short">GNM</span> <small>v1.5.3</small></span>
+          <span><span className="brand-full">Global News Monitor</span><span className="brand-short">GNM</span> <small>v2.0.0</small></span>
         </a>
         <nav className="desktop-nav" aria-label="Monitor sections">
           {screens.map(({ id, label, icon: Icon }) => (
@@ -470,7 +475,7 @@ export default function App() {
       <nav className="mobile-bottom-nav" aria-label="Monitor sections">
         {screens.map(({ id, label, icon: Icon }) => (
           <a key={id} href={`#${id}`} aria-current={navigation === id ? 'location' : undefined}>
-            <Icon size={17} aria-hidden="true" /><span>{label}</span>
+            <Icon size={17} aria-hidden="true" /><span>{id === 'observations' ? 'World' : label}</span>
           </a>
         ))}
       </nav>

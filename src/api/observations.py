@@ -1,13 +1,14 @@
 """Public observation feeds served from a small, bounded in-process cache.
 
-The dashboard shows three independent live sources next to the news records:
+The dashboard shows independent observations next to the news records:
 
 * aviationweather.gov METAR observations for eight fixed airports.
 * The USGS M4.5+ earthquakes (past day) GeoJSON feed.
 * NASA EPIC's latest natural-color Earth metadata and thumbnail.
+* CIRA/NOAA GOES GeoColor, EONET, NWS alerts and Launch Library 2 schedules.
 
 Each feed is fetched by the API so a browser talks to one same-origin route
-instead of three third-party hosts. Every upstream URL is a literal here:
+instead of contacting third-party hosts. All upstream targets are fixed here:
 nothing the visitor sends can change where we go, and no client header,
 cookie or authorization is forwarded. Responses are capped on the wire (identity encoding only, streamed raw bytes),
 parsed defensively, bounded by an outer refresh deadline, and kept in memory
@@ -21,6 +22,7 @@ concurrent callers; the last accepted payload is served again with
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -28,7 +30,8 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from email.utils import parsedate_to_datetime
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 import httpx
@@ -143,9 +146,10 @@ def _epoch_to_utc(value: Any, *, unit_ms: bool = False) -> datetime | None:
     """Turn an upstream epoch number into an aware UTC datetime, or None."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    seconds = value / 1000 if unit_ms else value
-    if not math.isfinite(seconds):
+    number = _number(value)
+    if number is None:
         return None
+    seconds = number / 1000 if unit_ms else number
     try:
         return datetime.fromtimestamp(seconds, timezone.utc)
     except (OverflowError, OSError, ValueError):
@@ -167,7 +171,7 @@ def _text(value: Any, *, limit: int = MAX_TEXT_CHARS) -> str | None:
     """Collapse whitespace and bound the length of any upstream label."""
     if not isinstance(value, str):
         return None
-    cleaned = " ".join(value.split())
+    cleaned = " ".join(value.split()).encode("utf8", "replace").decode("utf8")
     return cleaned[:limit] if cleaned else None
 
 
@@ -193,20 +197,26 @@ async def _read_capped(response: httpx.Response, limit: int) -> bytes:
     return b"".join(chunks)
 
 
-async def _get(url: str, *, limit: int) -> bytes:
+async def _fetch(url: str, *, limit: int) -> tuple[bytes, httpx.Headers]:
     """One bounded GET with identity encoding and no client headers, cookies or credentials."""
     try:
         async with httpx.AsyncClient(
             follow_redirects=False,
             timeout=REQUEST_TIMEOUT,
-            headers={"Accept-Encoding": "identity"},
+            headers={"Accept-Encoding": "identity",
+                     "User-Agent": "GlobalNewsMonitor/2.0 (https://github.com/fegalvan/Global-News-Monitor)"},
         ) as client:
             async with client.stream("GET", url) as response:
                 if response.status_code != 200:
                     raise UpstreamError(f"upstream returned HTTP {response.status_code}")
-                return await _read_capped(response, limit)
+                return await _read_capped(response, limit), response.headers
     except httpx.HTTPError as exc:
         raise UpstreamError(f"upstream request failed: {type(exc).__name__}") from exc
+
+
+async def _get(url: str, *, limit: int) -> bytes:
+    body, _ = await _fetch(url, limit=limit)
+    return body
 
 
 def _json(payload: bytes) -> Any:
@@ -238,7 +248,10 @@ async def _run_refresh(name: str, refresh) -> CachedFeed:
     try:
         refreshed = await asyncio.wait_for(refresh(), timeout=TOTAL_REFRESH_TIMEOUT)
     except (UpstreamError, asyncio.TimeoutError) as exc:
-        _FAILURE_UNTIL[name] = time.monotonic() + FAILURE_COOLDOWN_SECONDS
+        # A cold outage must also stay below Launch Library's anonymous quota.
+        cooldown = {"launches": 900, "alerts": 300, "events": 300,
+                    "goes-east": 600, "goes-west": 600}.get(name, FAILURE_COOLDOWN_SECONDS)
+        _FAILURE_UNTIL[name] = time.monotonic() + cooldown
         elapsed_ms = (time.monotonic() - start) * 1000
         logger.warning(
             "observation_refresh feed=%s outcome=failed error=%s elapsed_ms=%.1f",
@@ -267,7 +280,7 @@ async def _cached(name: str, ttl: timedelta, refresh, *, detail: str):
         refreshed = await _run_refresh(name, refresh)
     except UpstreamError:
         if feed is None:
-            raise _unavailable(detail, int(FAILURE_COOLDOWN_SECONDS))
+            raise _unavailable(detail, _cooldown_remaining(name))
         # Stale-if-error: keep the last good value visible, labelled.
         logger.info("observation_refresh feed=%s outcome=stale", name)
         return {**feed.body, "stale": True}
@@ -280,7 +293,7 @@ async def _cached(name: str, ttl: timedelta, refresh, *, detail: str):
 # --------------------------------------------------------------------------
 
 
-def _parse_weather(payload: bytes, now: datetime) -> dict:
+def _parse_weather(payload: bytes, now: datetime) -> CachedFeed:
     records = _json(payload)
     if not isinstance(records, list):
         raise UpstreamError("weather feed is not a JSON array")
@@ -357,7 +370,10 @@ def _parse_earthquakes(payload: bytes, now: datetime) -> CachedFeed:
         url = properties.get("url")
         if not isinstance(url, str):
             continue
-        parsed_url = urlparse(url)
+        try:
+            parsed_url = urlparse(url)
+        except ValueError:
+            continue
         if parsed_url.scheme != "https" or parsed_url.netloc != "earthquake.usgs.gov":
             continue
 
@@ -511,7 +527,7 @@ async def earth_image():
 
 
 @router.get("/earth-image/file")
-async def earth_image_file():
+async def earth_image_file(v: str | None = None):
     """Serve the cached EPIC thumbnail from this origin, never a third-party URL."""
     feed = _CACHE.get("earth-image")
     if feed is None or feed.image_bytes is None:
@@ -527,7 +543,7 @@ async def earth_image_file():
                 except UpstreamError:
                     raise _unavailable(UNAVAILABLE_EARTH_IMAGE, int(FAILURE_COOLDOWN_SECONDS))
                 _CACHE["earth-image"] = feed
-    if feed.image_bytes is None:
+    if feed.image_bytes is None or (v is not None and v != feed.image_id):
         raise _unavailable(UNAVAILABLE_EARTH_IMAGE, int(FAILURE_COOLDOWN_SECONDS))
     return Response(
         content=feed.image_bytes,
@@ -537,3 +553,213 @@ async def earth_image_file():
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+# Small catalogues. Never follow third-party URLs or pagination from the payload.
+EONET_URL = "https://eonet.gsfc.nasa.gov/api/v3/events?status=open&days=30&limit=20"
+ALERTS_URL = "https://api.weather.gov/alerts/active?severity=Extreme,Severe&urgency=Immediate&status=actual"
+LAUNCHES_URL = "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=5&mode=list"
+
+
+def _instant(value: Any) -> datetime | None:
+    if not isinstance(value, str) or len(value) > 40:
+        return None
+    try:
+        instant = datetime.fromisoformat(value)
+        return instant.astimezone(timezone.utc) if instant.tzinfo is not None else None
+    except (OverflowError, ValueError):
+        return None
+
+
+def _records(payload: bytes, key: str) -> list:
+    feed = _json(payload)
+    if not isinstance(feed, dict) or not isinstance(feed.get(key), list):
+        raise UpstreamError("Missing observation list")
+    return feed[key]
+
+
+def _catalogue(items: list[dict], now: datetime, source: str) -> CachedFeed:
+    return CachedFeed({"checked_at": iso_z(now), "stale": False, "source_url": source,
+                       "items": items}, now)
+
+
+def _worldview(lat: float, lon: float, observed: datetime) -> str:
+    # Stay within the geographic coordinate bounds even at the antimeridian.
+    box = (max(-180, lon - 2), max(-90, lat - 1.5), min(180, lon + 2), min(90, lat + 1.5))
+    extent = ",".join(f"{edge:.4f}" for edge in box)
+    return f"https://worldview.earthdata.nasa.gov/?v={extent}&t={observed.date()}"
+
+
+def _parse_events(payload: bytes, now: datetime) -> CachedFeed:
+    rows = _records(payload, "events")
+    items = {}
+    for row in rows[:20]:
+        if not isinstance(row, dict) or row.get("closed") is not None:
+            continue
+        key = row.get("id")
+        title = _text(row.get("title"), limit=160)
+        categories = row.get("categories")
+        geometry = row.get("geometry")
+        if (not isinstance(key, str) or not re.fullmatch(r"EONET_[0-9]{1,12}", key)
+                or not title or not isinstance(geometry, list)):
+            continue
+        category = None
+        if isinstance(categories, list) and categories and isinstance(categories[0], dict):
+            category = _text(categories[0].get("title"), limit=60)
+        latest = None
+        for point in geometry:
+            if not isinstance(point, dict) or point.get("type") != "Point":
+                continue
+            xy = point.get("coordinates")
+            when = _instant(point.get("date"))
+            if not isinstance(xy, list) or len(xy) != 2 or when is None:
+                continue
+            lon, lat = map(_number, xy)
+            if lat is None or lon is None or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                continue
+            if now - timedelta(days=30) <= when <= now and (latest is None or when > latest[0]):
+                latest = (when, lat, lon)
+        if latest:
+            when, lat, lon = latest
+            items[key] = {"id": key, "title": title, "category": category or "Natural event",
+                          "latitude": lat, "longitude": lon, "observed_at": iso_z(when),
+                          "url": _worldview(lat, lon, when)}
+    return _catalogue(sorted(items.values(), key=lambda x: x["observed_at"], reverse=True),
+                      now, "https://eonet.gsfc.nasa.gov/")
+
+
+async def _refresh_events() -> CachedFeed:
+    return _parse_events(await _get(EONET_URL, limit=512 * 1024), utcnow())
+
+
+@router.get("/events")
+async def events():
+    """Most recent point per open event from the 30-day NASA EONET sample."""
+    async with _lock("events"):
+        return await _cached("events", timedelta(minutes=30), _refresh_events,
+                             detail="NASA EONET is temporarily unavailable.")
+
+
+def _parse_alerts(payload: bytes, now: datetime) -> CachedFeed:
+    items = {}
+    for feature in _records(payload, "features"):
+        row = feature.get("properties") if isinstance(feature, dict) else None
+        if not isinstance(row, dict) or row.get("status") != "Actual" or row.get("urgency") != "Immediate":
+            continue
+        key = row.get("id")
+        if not isinstance(key, str) or not re.fullmatch(r"urn:oid:[A-Za-z0-9.:-]{1,180}", key):
+            continue
+        severity = row.get("severity")
+        sent, expires, ends = (_instant(row.get(k)) for k in ("sent", "expires", "ends"))
+        if ends and expires:
+            expires = min(ends, expires)
+        event = _text(row.get("event"), limit=120)
+        area = _text(row.get("areaDesc"), limit=160)
+        if (severity not in ("Extreme", "Severe") or row.get("messageType") not in ("Alert", "Update")
+                or not event or not area or not sent or not expires or not sent <= now < expires):
+            continue
+        items[key] = {"id": key, "event": event, "area": area, "severity": severity,
+                      "sent": iso_z(sent), "expires": iso_z(expires),
+                      "url": f"https://api.weather.gov/alerts/{key}"}
+    newest = sorted(items.values(), key=lambda x: x["sent"], reverse=True)
+    return _catalogue(newest[:10], now, "https://www.weather.gov/")
+
+
+async def _refresh_alerts() -> CachedFeed:
+    return _parse_alerts(await _get(ALERTS_URL, limit=1536 * 1024), utcnow())
+
+
+@router.get("/alerts")
+async def alerts():
+    """Sample of immediate, severe or extreme US NWS notices. Not a warning service."""
+    async with _lock("alerts"):
+        feed = await _cached("alerts", timedelta(minutes=5), _refresh_alerts,
+                             detail="NWS alerts are temporarily unavailable.")
+        now = iso_z(utcnow())
+        return {**feed, "items": [item for item in feed["items"] if item["expires"] > now]}
+
+
+def _parse_launches(payload: bytes, now: datetime) -> CachedFeed:
+    rows = _records(payload, "results")
+    items = {}
+    for row in rows[:5]:
+        if not isinstance(row, dict):
+            continue
+        key = row.get("id")
+        slug = row.get("slug")
+        name = _text(row.get("name"), limit=150)
+        net = _instant(row.get("net"))
+        if (not isinstance(key, str) or not re.fullmatch(r"[0-9a-f-]{36}", key)
+                or not isinstance(slug, str) or not re.fullmatch(r"[a-z0-9-]{1,200}", slug)
+                or not name or not net):
+            continue
+        status, precision = row.get("status"), row.get("net_precision")
+        items[key] = {
+            "id": key, "name": name, "net": iso_z(net),
+            "status": (_text(status.get("name"), limit=50) if isinstance(status, dict) else None) or "Unknown",
+            "precision": (_text(precision.get("name"), limit=40) if isinstance(precision, dict) else None) or "Unknown",
+            "url": f"https://spacelaunchnow.app/launch/{slug}/",
+        }
+    if rows and not items:
+        raise UpstreamError("No valid launch entries")
+    return _catalogue(sorted(items.values(), key=lambda x: x["net"]), now, "https://thespacedevs.com/llapi")
+
+
+async def _refresh_launches() -> CachedFeed:
+    return _parse_launches(await _get(LAUNCHES_URL, limit=128 * 1024), utcnow())
+
+
+@router.get("/launches")
+async def launches():
+    """The Space Devs Launch Library 2 schedule. NET is a target, not a confirmed launch."""
+    async with _lock("launches"):
+        return await _cached("launches", timedelta(minutes=30), _refresh_launches,
+                             detail="Launch Library 2 is temporarily unavailable.")
+
+
+
+# Unmodified full-disk GeoColor JPEGs. Last-Modified is publication time only.
+_GOES = {"east": "19", "west": "18"}
+Sector = Literal["east", "west"]
+
+
+async def _refresh_satellite(sector: Sector) -> CachedFeed:
+    number = _GOES[sector]
+    url = f"https://cdn.star.nesdis.noaa.gov/GOES{number}/ABI/FD/GEOCOLOR/678x678.jpg"
+    body, headers = await _fetch(url, limit=768 * 1024)
+    if headers.get("content-type", "").split(";")[0] != "image/jpeg" or not body.startswith(JPEG_MAGIC):
+        raise UpstreamError("Expected a GeoColor JPEG")
+    now = utcnow()
+    modified = None
+    if headers.get("last-modified"):
+        try:
+            timestamp = parsedate_to_datetime(headers["last-modified"])
+            if timestamp.tzinfo is not None and timestamp <= now:
+                modified = iso_z(timestamp)
+        except (ValueError, TypeError, OverflowError):
+            pass
+    version = hashlib.sha256(body).hexdigest()[:20]
+    return CachedFeed({
+        "checked_at": iso_z(now), "published_at": modified, "stale": False,
+        "image_url": f"/api/observations/goes/{sector}/file?v={version}",
+        "source_url": f"https://www.star.nesdis.noaa.gov/goes/fulldisk_band.php?band=GEOCOLOR&length=12&sat=G{number}",
+    }, now, image_id=version, image_bytes=body)
+
+
+@router.get("/goes/{sector}")
+async def satellite(sector: Sector):
+    name = f"goes-{sector}"
+    async with _lock(name):
+        return await _cached(name, timedelta(minutes=30), lambda: _refresh_satellite(sector),
+                             detail="NOAA satellite imagery is temporarily unavailable.")
+
+
+@router.get("/goes/{sector}/file")
+async def satellite_file(sector: Sector, v: str):
+    """Only serve the exact frame specified by the metadata. File requests never refetch."""
+    frame = _CACHE.get(f"goes-{sector}")
+    if not frame or not frame.image_bytes or frame.image_id != v:
+        raise HTTPException(status_code=404, detail="Refresh the satellite panel for the latest frame.")
+    return Response(frame.image_bytes, media_type="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
+

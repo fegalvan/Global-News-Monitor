@@ -1,0 +1,16 @@
+.map-panel .map-toolbar { flex-wrap: wrap; gap: .4rem .75rem; }
+.observation-switch .region-label { color: #9de4c1; }
+.nature-key, .shared-reporting { border-top: 1px solid var(--border); padding: .65rem 1rem; font-size: .8rem; line-height: 1.55; }
+.nature-key { color: #9affcb; margin: 0; }
+.shared-reporting { background: linear-gradient(100deg, #10232b, transparent); }
+.shared-reporting strong { font-size: .94rem; color: #ffe69a; }
+.shared-reporting p { color: var(--muted); margin: .16rem 0; }
+.shared-reporting a { display: inline-block; margin-inline: .4rem; overflow-wrap: anywhere; max-width: 95%; }
+.pair-strip { display: flex; gap: .3rem; flex-wrap: wrap; margin-block: .55rem; }
+.pair-strip button { color: #c7dae3; border: 1px solid var(--border-strong); background: #0a161e; font: 12px var(--mono); padding: .55rem; }
+.pair-strip b { color: #ffe69a; }
+.pair-strip button[aria-pressed=true] { border-color: #ffe69a; background: #2a2820; }
+@media (max-width: 680px) {
+  .pair-strip button { min-height: 42px; }
+  .mobile-bottom-nav a { min-width: 0; font-size: clamp(9px, 2.45vw, 11px); }
+}

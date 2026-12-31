@@ -280,6 +280,23 @@ Use [`scripts/gnm_docker.ps1`](../scripts/gnm_docker.ps1) for safe day-to-day co
 
 **Safe cleanup rule:** `docker builder prune` frees unused build cache only. Never add `--volumes` or run `docker compose down -v` unless you have verified an external backup restore first. Keep current release images plus one rollback pair (`v1.5.1` / `v1.5.2`).
 
+## Checking the v2.0.0 local candidate
+
+The local `v2.0.0` candidate adds migration `0017_gkg_context` (three nullable columns on `article_metadata`: `gkg_slot`, `gkg_tone`, `gkg_theme_mask`). Apply it only on a confirmed local or disposable database before running the API or headline worker:
+
+```bash
+python -m src.main migrate
+```
+
+No new environment variables, Docker services, role grants, or runtime packages are required. To verify the new pieces locally without calling external hosts:
+
+- From the repository root with disposable `TEST_DATABASE_URL` and `TEST_MIGRATION_DATABASE_URL`: `python -m pytest -q -rs` (includes `test_short_windows.py`, `test_shared_reporting.py`, `test_article_enrichment.py`, `test_observations.py`, and migration recovery through `0017_gkg_context`).
+- From `frontend/`: `npm test` (includes `tests/story-evidence.test.mjs`) and `npm run build`.
+- To replay GKG tone/theme extraction offline against the saved feed sample (`downloads/v13-feed-sample`), see the snippet in [V2_GKG.md](V2_GKG.md#local-replay-on-december-31-2026).
+- On a running local preview with retained data, check `/api/history` for `short_windows` (3h/6h), `/api/shared-reporting` for co-located URL pairs, `/api/coverage` and `/api/briefing` for `distinct_hosts` and `records_per_url` (plus `gkg_tone`/`gkg_themes` on newly enriched rows), the **Latest Batch Feed** host-pickup timeline and boilerplate guard, and **World Window** tabs (`Americas`, `Pacific`, `Sunlit Earth`, `Natural events`, `Quakes`, `Weather`, `US alerts`, `Launches`). Live Azure production stays on `v1.5.3`; see [V2_VALIDATION.md](V2_VALIDATION.md) for recorded candidate checks.
+
+Keep local Docker stacks tidy with `.\scripts\gnm_docker.ps1 status` and `.\scripts\gnm_docker.ps1 quiet` before starting a new candidate rehearsal so old `restart: unless-stopped` stacks (like `gnm-v13-dec04-rehearsal`) do not duplicate GDELT ingestion or crowd WSL memory. Never run `docker compose down -v` or delete volumes unless an external backup restore is verified first.
+
 ## Checking the v1.5 briefing
 
 Use the existing frontend and API commands above. No additional environment variables, tables or model services are required. The map uses the bundled country boundaries. The three credited images ship with the frontend. To see headlines, select a retained period that also has article metadata. For a read-only restore, set a custom UTC range ending near its last successful export. A stale heartbeat is expected on an archive.

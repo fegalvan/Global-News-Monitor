@@ -11,6 +11,7 @@ import { countryBands, countryForShape } from './mapLayer'
 import { categoryColors, categoryLabel, count, sourceLink, utc } from './format'
 import { cellOrigin, mapPolygon } from './mapGeometry'
 import { labelAnchor, placeLabels, type Label } from './mapLabels'
+import { MapEvidence } from './MapEvidence'
 import { MapDataList } from './MapDataList'
 import 'leaflet/dist/leaflet.css'
 
@@ -177,6 +178,8 @@ export default function ActivityMap({
   const [bounds, setBounds] = useState({ south: -90, west: -180, north: 90, east: 180 })
   const [byCountry, setByCountry] = useState(false)
   const [showSymbols, setShowSymbols] = useState(false)
+  const [shared, setShared] = useState(false)
+  const [nature, setNature] = useState(false)
   const [showQuakes, setShowQuakes] = useState(false)
   const [region, setRegion] = useState('global')
   const [inspected, setInspected] = useState<CellInspection | null>(null)
@@ -596,6 +599,7 @@ export default function ActivityMap({
       })
       const tip = document.createElement('span')
       tip.textContent = `${q.title}${q.time_utc ? ` · ${utc(q.time_utc)}` : ''} (USGS${quakeFeed.data.stale ? ' · stale' : ''})`
+      marker.options.bubblingMouseEvents = false
       marker.bindTooltip(tip)
       const pop = document.createElement('div')
       pop.className = 'map-quake-popup'
@@ -817,6 +821,12 @@ export default function ActivityMap({
           <button type="button" aria-pressed={byCountry} onClick={() => { setByCountry(true); setInspected(null) }}>Countries</button>
           <button type="button" aria-pressed={showSymbols} onClick={() => setShowSymbols((v) => !v)}
             title="Show proportional country-total circles (aggregates, not exact pins)">Symbols</button>
+          <button type="button" aria-pressed={shared} onClick={() => setShared(v => !v)}
+            title="Show country pairs linked by identical article URLs">Shared URLs</button>
+        </div>
+        <div className="map-layer-switch observation-switch" role="group" aria-label="Independent observations">
+          <span className="region-label">Observations</span>
+          <button type="button" aria-pressed={nature} onClick={() => setNature(v => !v)}>Natural events</button>
           <button type="button" aria-pressed={showQuakes} onClick={() => setShowQuakes((v) => !v)}
             title="Overlay independent USGS M4.5+ earthquakes (past 24h)">Quakes</button>
         </div>
@@ -922,6 +932,8 @@ export default function ActivityMap({
           </span>
         )}
       </div>
+      <MapEvidence map={map} renderer={overlayRenderer} centers={countryCenters} filters={filters}
+        refresh={refresh} shared={shared} nature={nature} onCountry={onCountry} />
       <MapDataList data={data} countries={countries} totals={totals} activeCountry={activeCountry}
         mappedCodes={mappedCodes} truncated={truncated} resetKey={resetKey}
         onCountry={onCountry} onInspectCell={inspectFromList} />

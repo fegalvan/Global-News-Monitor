@@ -4,6 +4,7 @@ import { categoryLabel, count, coverageTotals, isWeekly, percentage, signedPerce
 import { PanelHeading } from './Panels'
 import { useResource } from './useDashboard'
 import { lazy, Suspense, useState } from 'react'
+import './shortWindows.css'
 
 const HistoryChart = lazy(() => import('./HistoryChart'))
 
@@ -18,6 +19,57 @@ const anomalyLabels: Record<History['anomaly']['status'], string> = {
 
 function signed(value: number, digits = 0) {
   return new Intl.NumberFormat(undefined, { signDisplay: 'exceptZero', maximumFractionDigits: digits }).format(value)
+}
+
+function ShortWindows({ data, filters }: { data: History; filters: Filters }) {
+  if (!data.short_windows?.length) return null
+  const boundary = filters.category && data.category_history_from
+  const volume = (period: Period) => {
+    if (boundary && Date.parse(period.start) < Date.parse(boundary)) return 'Older rules'
+    if (period.completed !== period.expected) return `${period.completed}/${period.expected} exports`
+    if (!period.retained) return count(period.observed)
+    return <a href={periodLink(period, filters)}
+      aria-label={`${count(period.observed)} records, open coverage for ${count(period.retained)} retained from ${utc(period.start)} to ${utc(period.end)}`}>
+      {count(period.observed)}{period.retained < period.observed && '*'}
+    </a>
+  }
+  return (
+    <section className="short-windows" aria-labelledby="short-window-title">
+      <h3 id="short-window-title">Same hours a day earlier</h3>
+      {data.short_windows.map(({ hours, comparison, anomaly }) => {
+        const { previous, current, absolute_change: delta, percent_change: rate } = comparison
+        const peak = Math.max(current.observed, previous.observed, 1)
+        return <div className="short-window" key={hours}>
+          <div><strong>{hours} hours</strong> <span>from {utc(current.start)}</span></div>
+          <div className="short-counts">
+            <span>Earlier {volume(previous)}</span>
+            <span>Current {volume(current)}</span>
+          </div>
+          {delta === null ? <span>{comparison.category_rules_changed ? 'Category rules changed' : 'Incomplete coverage'}</span>
+            : <div className="short-delta">
+              <span className="short-bars" aria-hidden="true">
+                <i style={{ width: `${100 * previous.observed / peak}%` }} />
+                <i style={{ width: `${100 * current.observed / peak}%` }} />
+              </span>
+              <strong>{signed(delta)} records{rate !== null && ` · ${signedPercent(rate)}`}</strong>
+            </div>}
+          <span className={anomaly.status === 'elevated' ? 'elevated-activity' : undefined}>
+            {anomaly.status === 'incomplete_observation' ? 'Missing exports' : anomalyLabels[anomaly.status]}
+            {' · '}{anomaly.baseline_samples} comparable weeks
+            {anomaly.status === 'insufficient_history' && ` (${anomaly.minimum_samples} needed)`}
+            {anomaly.expected !== null && ` · Typical ${count(anomaly.expected)}`}
+          </span>
+        </div>
+      })}
+      <details>
+        <summary>Reading the counts and weekly checks</summary>
+        <p>Each pair of bars uses its own scale. The top bar is one day earlier. The lower bar ends at the time above.
+          Underlined counts open coverage. An asterisk means only some records remain. Percentage changes require 20 earlier records.</p>
+        <p>The separate weekly check compares the current count with the same hours on the same weekday,
+          using the thresholds under Unusual increases. The windows overlap, so two flags can describe the same reporting surge.</p>
+      </details>
+    </section>
+  )
 }
 
 function Change({ title, comparison, filters, boundary }: {
@@ -147,6 +199,7 @@ export function HistoricalAnalysis({ filters, query, unavailable, placeName }: {
             Compare the latest complete pair of days in the chart</a> · through {utc(latest.start).slice(0, 11)}</p>}
           {filters?.category && data.category_history_from && data.daily.some((day) => Date.parse(day.start) < Date.parse(data.category_history_from!))
             && <p className="history-time">The category chart starts with reclassified history on {utc(data.category_history_from)}.</p>}
+          <ShortWindows data={data} filters={filters} />
           <div className="history-comparisons">
             <Change title="24 hours vs. prior 24 hours" comparison={data.comparison_24h} filters={filters} boundary={data.category_history_from} />
             <Change title="7 days vs. prior 7 days" comparison={data.comparison_7d} filters={filters} boundary={data.category_history_from} />

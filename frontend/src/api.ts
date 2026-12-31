@@ -74,6 +74,7 @@ export type Event = {
 export type Cursor = { before_time: string; before_id: number }
 export type EventPage = { rows: Event[]; next_cursor: Cursor | null }
 export type SourceCoverage = {
+  distinct_hosts: number; records_per_url: number | null
   inspected_records: number; linked_records: number; unique_urls: number
   search_matches?: number | null
   source_urls?: number
@@ -86,6 +87,7 @@ export type SourceCoverage = {
     category: string; event_label: string
     actor1_name: string | null; actor2_name: string | null; gdelt_id: string | null; event_code: string | null
     country_code?: string | null; country_name: string; location_name: string | null; geographic_precision: Event['geographic_precision']
+    gkg_tone?: number | null; gkg_themes?: string[] | null; gkg_slot?: string | null
     title?: string | null; language?: string | null; title_source?: 'gdelt_gkg' | null
   }[]
 }
@@ -104,6 +106,7 @@ export type Comparison = {
   }
 }
 export type History = {
+  short_windows?: { hours: 3 | 6; comparison: Comparison; anomaly: History['anomaly'] }[]
   comparison_24h: Comparison
   comparison_7d: Comparison
   daily: (Period & { count: number | null; rolling_average: number | null })[]

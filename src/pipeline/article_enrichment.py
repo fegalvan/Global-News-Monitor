@@ -8,6 +8,7 @@ import logging
 import re
 import tempfile
 from time import monotonic, sleep
+from typing import NamedTuple
 from zipfile import BadZipFile, ZipFile
 
 import requests
@@ -15,6 +16,7 @@ from psycopg import Error as DatabaseError
 
 from src.connectors.gdelt.export_client import GCS_GDELT_PREFIX, download_bounded
 from src.db import get_connection
+from src.domain.gkg_context import document_tone, theme_mask
 from src.ingestion.transform import SOURCE
 
 logger = logging.getLogger(__name__)
@@ -45,7 +47,15 @@ def _phase(name: str, slot: datetime | None = None):
         logger.info("article_phase phase=%s slot=%s elapsed_s=%.3f", name, stamp, monotonic() - started)
 
 
-def read_matching_titles(spool, eligible: dict[str, datetime]) -> dict[str, tuple]:
+class TitleMatch(NamedTuple):
+    title: str
+    language: str | None
+    event_export: datetime
+    tone: float | None
+    themes: int | None
+
+
+def read_matching_titles(spool, eligible: dict[str, datetime]) -> dict[str, TitleMatch]:
     matches = {}
     source_rows = 0
     with ZipFile(spool) as archive:
@@ -68,7 +78,10 @@ def read_matching_titles(spool, eligible: dict[str, datetime]) -> dict[str, tupl
                 title = " ".join(CONTROLS.sub("", unescape(match[1])).split()) if match else ""
                 if 0 < len(title) <= 500:
                     language = LANGUAGE.search(fields[25].decode("ascii", errors="replace"))
-                    matches[url] = (title, language[1] if language else None, eligible[url])
+                    matches[url] = TitleMatch(
+                        title, language[1] if language else None, eligible[url],
+                        document_tone(fields[15]), theme_mask(fields[8]),
+                    )
     if not source_rows:
         raise BadZipFile("GKG archive contained no readable rows")
     return matches
@@ -117,17 +130,22 @@ def enrich_slot(connection, session: requests.Session, slot: datetime) -> tuple[
     with _phase("slot_write", slot), connection.transaction(), connection.cursor() as cursor:
         if matches:
             cursor.executemany("""
-                INSERT INTO article_metadata AS old (url_key, url, title, language, metadata_slot, event_export)
-                VALUES (md5(%s), %s, %s, %s, %s, %s)
+                INSERT INTO article_metadata AS old (
+                    url_key, url, title, language, metadata_slot, event_export,
+                    gkg_slot, gkg_tone, gkg_theme_mask
+                ) VALUES (md5(%s), %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (url_key) DO UPDATE SET
                     title = CASE WHEN excluded.metadata_slot > old.metadata_slot THEN excluded.title ELSE old.title END,
                     language = CASE WHEN excluded.metadata_slot > old.metadata_slot THEN excluded.language ELSE old.language END,
+                    gkg_slot = CASE WHEN excluded.metadata_slot > old.metadata_slot THEN excluded.gkg_slot ELSE old.gkg_slot END,
+                    gkg_tone = CASE WHEN excluded.metadata_slot > old.metadata_slot THEN excluded.gkg_tone ELSE old.gkg_tone END,
+                    gkg_theme_mask = CASE WHEN excluded.metadata_slot > old.metadata_slot THEN excluded.gkg_theme_mask ELSE old.gkg_theme_mask END,
                     metadata_slot = greatest(old.metadata_slot, excluded.metadata_slot),
                     event_export = greatest(old.event_export, excluded.event_export)
                 WHERE excluded.url = old.url
                   AND (excluded.metadata_slot > old.metadata_slot OR excluded.event_export > old.event_export)
-            """, [(url, url, title, language, slot, event_export)
-                  for url, (title, language, event_export) in sorted(matches.items())])
+            """, [(url, url, row.title, row.language, slot, row.event_export, slot, row.tone, row.themes)
+                  for url, row in sorted(matches.items())])
         cursor.execute("""
             UPDATE article_metadata m SET event_export = %s
             FROM (

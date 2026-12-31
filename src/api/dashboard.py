@@ -20,6 +20,7 @@ from src.ingestion.dashboard_queries import (
     fetch_viewport,
 )
 from src.ingestion.history_queries import fetch_history
+from src.ingestion.shared_reporting import shared_reporting
 from src.main import get_event_label
 from src.utils.country_mapping import COUNTRY_NAME_BY_CODE, map_actor_country_code
 
@@ -78,6 +79,13 @@ def filter_parameters(
 
 
 DashboardFilters = Annotated[FilterParameters, Depends(filter_parameters)]
+
+
+@router.get("/shared-reporting")
+def shared_links(params: DashboardFilters):
+    filters = params.window()
+    with get_connection() as connection:
+        return shared_reporting(connection, filters)
 
 
 @router.get("/events")

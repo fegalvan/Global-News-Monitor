@@ -1,6 +1,7 @@
 """Original GDELT source links for a bounded slice of retained event records."""
 
 from src.db import fetch_one
+from src.domain.gkg_context import theme_labels
 from src.ingestion.dashboard_queries import EventFilters, GEOGRAPHIC_PRECISION_SQL
 from src.utils.country_mapping import resolve_country_name
 
@@ -70,13 +71,21 @@ def fetch_source_coverage(
             FROM grouped WHERE url !~ '[[:space:][:cntrl:]]' AND strpos(url, chr(92)) = 0
         ), articles AS MATERIALIZED (
             SELECT * FROM linked WHERE length(domain) <= 253
-        ), domains AS (
+        ), host_totals AS MATERIALIZED (
             SELECT domain, count(*) AS articles, sum(records)::int AS records
-            FROM articles GROUP BY domain ORDER BY articles DESC, domain LIMIT 8
+            FROM articles GROUP BY domain
+        ), domains AS (
+            SELECT * FROM host_totals ORDER BY articles DESC, domain LIMIT 8
         ), source_scope AS MATERIALIZED (
-            SELECT a.*, title, language, title_search
+            SELECT a.*, title, language, title_search, gkg_slot, gkg_tone, gkg_theme_mask
             FROM articles a LEFT JOIN LATERAL (
-                SELECT m.title, m.language, {title_search} FROM article_metadata m
+                -- An older worker can update titles during an application rollback.
+                -- Hide context from an earlier GKG row in that case.
+                SELECT m.title, m.language, {title_search},
+                       CASE WHEN m.gkg_slot = m.metadata_slot THEN m.gkg_slot END AS gkg_slot,
+                       CASE WHEN m.gkg_slot = m.metadata_slot THEN m.gkg_tone END AS gkg_tone,
+                       CASE WHEN m.gkg_slot = m.metadata_slot THEN m.gkg_theme_mask END AS gkg_theme_mask
+                FROM article_metadata m
                 WHERE m.url_key = md5(a.url) AND m.url = a.url OFFSET 0
             ) metadata ON true
             WHERE (%s::text IS NULL OR a.domain = %s)
@@ -103,6 +112,7 @@ def fetch_source_coverage(
                (SELECT min(event_time_utc) FROM inspected) AS earliest_inspected,
                (SELECT coalesce(sum(records), 0)::int FROM articles) AS linked_records,
                (SELECT count(*) FROM articles) AS unique_urls,
+               (SELECT count(*) FROM host_totals) AS distinct_hosts,
                (SELECT count(*) FROM source_scope) AS source_urls,
                (SELECT count(title) FROM source_scope) AS titled_urls,
                CASE WHEN %s::text IS NOT NULL THEN (SELECT count(*) FROM matching) END AS search_matches,
@@ -114,14 +124,17 @@ def fetch_source_coverage(
                         'actor1_name', actor1_name, 'actor2_name', actor2_name, 'country_code', country_code,
                         'country_name', country_name,
                         'location_name', location_name, 'geographic_precision', geographic_precision, 'gdelt_id', gdelt_id,
+                        'gkg_slot', gkg_slot, 'gkg_tone', gkg_tone, 'gkg_theme_mask', gkg_theme_mask,
                         'title', title, 'language', language, 'title_source',
                             CASE WHEN title IS NOT NULL THEN 'gdelt_gkg' END)
                     ORDER BY position), '[]') FROM page) AS articles
         """, (*params, RECORD_LIMIT + 1, RECORD_LIMIT, SOURCE_HOST, domain, domain, search, search,
               candidate_limit, article_limit, article_offset, RECORD_LIMIT, search,
               probe_limit, article_offset + article_limit))
-    if result and result.get("articles"):
+    if result:
+        result["records_per_url"] = result["linked_records"] / result["unique_urls"] if result["unique_urls"] else None
         for article in result["articles"]:
+            article["gkg_themes"] = theme_labels(article.pop("gkg_theme_mask"))
             code = article.get("country_code") if include_geography else article.pop("country_code", None)
             article["country_name"] = resolve_country_name(code, article.get("country_name"))
     return result
