@@ -1,6 +1,6 @@
 # Global News Monitor v2.0.0 Validation Report
 
-Status: **Local release candidate verified on branch `release/v2.0.0` (not yet merged to `main`, tagged, published, or deployed to Azure).** Live Azure production remains healthy on **[v1.5.3](V1.5.3_VALIDATION.md#production-rollout)** (`0016_country_profile`). Explicit owner authorization is required before merging, publishing, migrating production, or deploying.
+Status: **v2.0.0 published December 31, 2026.** See the [GitHub release](https://github.com/fegalvan/Global-News-Monitor/releases/tag/v2.0.0). This report preserves the local release-candidate verification evidence collected before deployment; its image IDs and measurements describe that rehearsal, not an independent measurement of the current live containers.
 
 ## What this release is for
 
@@ -65,7 +65,7 @@ Through `v1.5.3` the dashboard kept only page titles and language codes out of G
 - [World Window with live GOES-19 East GeoColor, EONET events, and Watch at the Source](dashboard-v20-world-window.png)
 - [Trends with 3-hour and 6-hour matched comparisons and country share shifts](dashboard-v20-trends.png)
 
-## Known Limitations & Release Gates
+## Known limitations and pre-release checks
 
 - **Weekly short-window anomaly scores** require `8` complete same-weekday weeks; the 1.5M-row restore only spans `5` comparable weeks, so scores stay withheld until enough history accrues.
 - **GKG context describes the article, not the event.** `gkg_tone` is dictionary-scored positive/negative vocabulary (`−100..100`), not severity, and a matched theme tag is a clue to open the article rather than a verified topic. Existing rows begin with unknown context (nullable columns, no backfill), and any mismatch between `gkg_slot` and `metadata_slot` is masked in SQL.
