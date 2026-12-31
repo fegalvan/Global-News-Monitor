@@ -50,16 +50,15 @@ I kept the same Azure setup for v2.0. The independent headline worker now extrac
 
 I run the application on an Azure Ubuntu VM (IaaS) and use a separate managed Azure PostgreSQL server (PaaS). Four Compose services run on the VM. FastAPI, the Events scheduler, and the independent headline worker share one backend image. Caddy serves the compiled React frontend from a second image. PostgreSQL retains 17 days of event detail and 90 days of hourly history. [Technical walkthrough](docs/TECHNICAL_WALKTHROUGH.md) · [Local Docker setup](docs/LOCAL_DEVELOPMENT.md#local-docker-rehearsal)
 
-## Project notes
+## Project documentation
 
-| If you want to see… | Start here |
+| If you want to understand… | Start here |
 | --- | --- |
-| How the project grew from a Python script to a live dashboard | [Development journey](docs/DEVELOPMENT_JOURNEY.md) |
-| How the data, map, and comparisons work | [Technical walkthrough](docs/TECHNICAL_WALKTHROUGH.md) |
-| How to run and test the project yourself | [Local setup](docs/LOCAL_DEVELOPMENT.md) |
-| Request parameters and response shapes | [API reference](docs/API_REFERENCE.md) |
-| Azure setup, roles, monitoring, backups, and recovery | [Deployment guide](docs/DEPLOYMENT.md) |
-| What was verified at each release | [v1.1](docs/V1.1_VALIDATION.md) · [v1.2 production](docs/V1.2_PRODUCTION_VALIDATION.md) · [v1.3 local](docs/V1.3_VALIDATION.md) · [v1.3 Linux](docs/V1.3_LINUX_VALIDATION.md) · [v1.3 production](docs/V1.3_PRODUCTION_VALIDATION.md) · [v1.4](docs/V1.4_VALIDATION.md#production-rollout) · [v1.5.0](docs/V1.5_VALIDATION.md#production-rollout) · [v1.5.1](docs/V1.5.1_VALIDATION.md#production-rollout) · [v1.5.2](docs/V1.5.2_VALIDATION.md#production-rollout) · [v1.5.3](docs/V1.5.3_VALIDATION.md#production-rollout) · [v2.0](docs/V2_VALIDATION.md) |
-| v2.0 design & measurement notes | [GKG context](docs/V2_GKG.md) · [Short windows & shared reporting](docs/V2_SIGNALS.md) · [Story timeline & guards](docs/V2_STORIES.md) · [Phase 3 research plan](docs/V2_PHASE3.md) · [v2.0 ideas](docs/V2.0_OPPORTUNITIES.md) · [Data pilots](docs/V2_DATA_PILOTS.md) |
-| How I investigated source quality and headlines | [News relevance audit](docs/NEWS_RELEVANCE_AUDIT.md) · [Feed research](docs/V1.3_FEED_RESEARCH.md) · [Related coverage](docs/V1.3_RELATED_FOLLOWUP.md) |
-| Production health and security maintenance | [December 2 audit](docs/2026-12-02_PRODUCTION_HEALTH_AUDIT.md) · [Security and maintenance](docs/SECURITY.md) |
+| How I built the project and what I learned | [Development journey](docs/DEVELOPMENT_JOURNEY.md) |
+| How the code, data, maps and statistics work | [Technical walkthrough](docs/TECHNICAL_WALKTHROUGH.md) |
+| How to run and test GNM yourself | [Local setup](docs/LOCAL_DEVELOPMENT.md) |
+| How the API works | [API reference](docs/API_REFERENCE.md) |
+| How GNM runs on Azure and how I maintain it | [Deployment guide](docs/DEPLOYMENT.md) · [Security](docs/SECURITY.md) |
+| What changed and how it was tested | [Release history](https://github.com/fegalvan/Global-News-Monitor/releases) · [v2.0 validation](docs/V2_VALIDATION.md) |
+
+The [full documentation index](docs/README.md) includes earlier validation reports, benchmarks, research experiments and operational notes.
