@@ -9,27 +9,34 @@ The dashboard shows three independent live sources next to the news records:
 Each feed is fetched by the API so a browser talks to one same-origin route
 instead of three third-party hosts. Every upstream URL is a literal here:
 nothing the visitor sends can change where we go, and no client header,
-cookie or authorization is forwarded. Responses are capped in bytes, parsed
-defensively, and kept in memory with a short TTL. When an upstream source
-fails or returns something we do not trust, the last accepted payload is
-served again with ``stale: true``; only a cold failure returns HTTP 503.
+cookie or authorization is forwarded. Responses are capped on the wire (identity encoding only, streamed raw bytes),
+parsed defensively, bounded by an outer refresh deadline, and kept in memory
+with a short TTL. When an upstream source fails or returns something we do not
+trust, a short failure cooldown prevents repeated serial retries across
+concurrent callers; the last accepted payload is served again with
+``stale: true`` (stale-if-error), and only a cold failure returns HTTP 503 with
+``Retry-After``.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import math
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 
 router = APIRouter(prefix="/observations", tags=["observations"])
+logger = logging.getLogger("uvicorn.error")
 
 # Fixed upstream endpoints. They are never built from request input.
 WEATHER_URL = (
@@ -47,6 +54,8 @@ EPIC_CREDIT = "NASA EPIC Team \u00b7 NOAA DSCOVR"
 EARTH_IMAGE_FILE_PATH = "/api/observations/earth-image/file"
 
 REQUEST_TIMEOUT = 8.0
+TOTAL_REFRESH_TIMEOUT = 12.0
+FAILURE_COOLDOWN_SECONDS = 30.0
 WEATHER_TTL = timedelta(minutes=15)
 EARTHQUAKES_TTL = timedelta(minutes=5)
 EARTH_IMAGE_TTL = timedelta(hours=6)
@@ -95,6 +104,7 @@ class CachedFeed:
 
 
 _CACHE: dict[str, CachedFeed] = {}
+_FAILURE_UNTIL: dict[str, float] = {}
 # An asyncio.Lock belongs to the event loop that first awaited it, so that loop
 # is recorded beside it and the lock is rebuilt when the app runs on another loop.
 _LOCKS: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Lock]] = {}
@@ -106,8 +116,9 @@ def utcnow() -> datetime:
 
 
 def clear_caches() -> None:
-    """Forget every cached payload, downloaded image and source lock."""
+    """Forget every cached payload, downloaded image, cooldown and source lock."""
     _CACHE.clear()
+    _FAILURE_UNTIL.clear()
     _LOCKS.clear()
 
 
@@ -145,7 +156,10 @@ def _number(value: Any) -> float | None:
     """Accept a real JSON number only. A genuine 0 stays 0, it is not "missing"."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    number = float(value)
+    try:
+        number = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
     return number if math.isfinite(number) else None
 
 
@@ -158,7 +172,10 @@ def _text(value: Any, *, limit: int = MAX_TEXT_CHARS) -> str | None:
 
 
 async def _read_capped(response: httpx.Response, limit: int) -> bytes:
-    """Read at most ``limit`` bytes so a runaway upstream cannot exhaust memory."""
+    """Read at most ``limit`` wire bytes so a compressed bomb cannot expand in memory."""
+    encoding = response.headers.get("content-encoding", "").strip().lower()
+    if encoding and encoding != "identity":
+        raise UpstreamError(f"declined unexpected content-encoding: {encoding[:32]}")
     declared = response.headers.get("content-length")
     if declared is not None:
         try:
@@ -168,7 +185,7 @@ async def _read_capped(response: httpx.Response, limit: int) -> bytes:
             pass
     chunks: list[bytes] = []
     total = 0
-    async for chunk in response.aiter_bytes():
+    async for chunk in response.aiter_raw():
         total += len(chunk)
         if total > limit:
             raise UpstreamError(f"declined a {total}-byte body (limit {limit})")
@@ -177,9 +194,13 @@ async def _read_capped(response: httpx.Response, limit: int) -> bytes:
 
 
 async def _get(url: str, *, limit: int) -> bytes:
-    """One bounded GET with no client-supplied headers, cookies or credentials."""
+    """One bounded GET with identity encoding and no client headers, cookies or credentials."""
     try:
-        async with httpx.AsyncClient(follow_redirects=False, timeout=REQUEST_TIMEOUT) as client:
+        async with httpx.AsyncClient(
+            follow_redirects=False,
+            timeout=REQUEST_TIMEOUT,
+            headers={"Accept-Encoding": "identity"},
+        ) as client:
             async with client.stream("GET", url) as response:
                 if response.status_code != 200:
                     raise UpstreamError(f"upstream returned HTTP {response.status_code}")
@@ -191,25 +212,64 @@ async def _get(url: str, *, limit: int) -> bytes:
 def _json(payload: bytes) -> Any:
     try:
         parsed = json.loads(payload)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+    except (json.JSONDecodeError, UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise UpstreamError("upstream returned malformed JSON") from exc
     if isinstance(parsed, dict) and parsed.get("error"):
         raise UpstreamError(f"upstream reported an error: {_text(parsed['error'], limit=200)}")
     return parsed
 
 
+def _cooldown_remaining(name: str) -> int:
+    until = _FAILURE_UNTIL.get(name, 0.0)
+    remaining = until - time.monotonic()
+    return math.ceil(remaining) if remaining > 0 else 0
+
+
+def _unavailable(detail: str, retry_after: int) -> HTTPException:
+    return HTTPException(
+        status_code=503,
+        detail=detail,
+        headers={"Retry-After": str(max(1, retry_after))},
+    )
+
+
+async def _run_refresh(name: str, refresh) -> CachedFeed:
+    start = time.monotonic()
+    try:
+        refreshed = await asyncio.wait_for(refresh(), timeout=TOTAL_REFRESH_TIMEOUT)
+    except (UpstreamError, asyncio.TimeoutError) as exc:
+        _FAILURE_UNTIL[name] = time.monotonic() + FAILURE_COOLDOWN_SECONDS
+        elapsed_ms = (time.monotonic() - start) * 1000
+        logger.warning(
+            "observation_refresh feed=%s outcome=failed error=%s elapsed_ms=%.1f",
+            name, type(exc).__name__, elapsed_ms,
+        )
+        raise UpstreamError(f"refresh failed: {type(exc).__name__}") from exc
+    _FAILURE_UNTIL.pop(name, None)
+    elapsed_ms = (time.monotonic() - start) * 1000
+    logger.info("observation_refresh feed=%s outcome=fresh elapsed_ms=%.1f", name, elapsed_ms)
+    return refreshed
+
+
 async def _cached(name: str, ttl: timedelta, refresh, *, detail: str):
-    """Serve the cached feed while fresh; otherwise refresh or fall back to it."""
+    """Serve cached feed while fresh; on error or active cooldown serve stale or 503."""
     feed = _CACHE.get(name)
     now = utcnow()
     if feed is not None and now - feed.checked_at < ttl:
         return feed.body
+    wait_s = _cooldown_remaining(name)
+    if wait_s > 0:
+        logger.info("observation_refresh feed=%s outcome=cooldown retry_after_s=%d", name, wait_s)
+        if feed is None:
+            raise _unavailable(detail, wait_s)
+        return {**feed.body, "stale": True}
     try:
-        refreshed = await refresh()
+        refreshed = await _run_refresh(name, refresh)
     except UpstreamError:
         if feed is None:
-            raise HTTPException(503, detail)
-        # Stale-while-revalidate: keep the last good value visible, labelled.
+            raise _unavailable(detail, int(FAILURE_COOLDOWN_SECONDS))
+        # Stale-if-error: keep the last good value visible, labelled.
+        logger.info("observation_refresh feed=%s outcome=stale", name)
         return {**feed.body, "stale": True}
     _CACHE[name] = refreshed
     return refreshed.body
@@ -293,9 +353,12 @@ def _parse_earthquakes(payload: bytes, now: datetime) -> CachedFeed:
         if not isinstance(properties, dict):
             continue
 
-        # Only link official USGS event pages, never a URL supplied by the feed.
+        # Only link official USGS event pages, never an arbitrary URL.
         url = properties.get("url")
-        if not isinstance(url, str) or not url.startswith("https://earthquake.usgs.gov/"):
+        if not isinstance(url, str):
+            continue
+        parsed_url = urlparse(url)
+        if parsed_url.scheme != "https" or parsed_url.netloc != "earthquake.usgs.gov":
             continue
 
         event_id = _text(feature.get("id"))
@@ -433,7 +496,7 @@ async def _refresh_earth_image() -> CachedFeed:
         "caption": caption,
         "credit": EPIC_CREDIT,
         "source_url": EPIC_SOURCE_URL,
-        "image_url": EARTH_IMAGE_FILE_PATH,
+        "image_url": f"{EARTH_IMAGE_FILE_PATH}?v={image_id}",
     }
     return CachedFeed(body, now, image_id=image_id, image_bytes=image_bytes)
 
@@ -452,17 +515,20 @@ async def earth_image_file():
     """Serve the cached EPIC thumbnail from this origin, never a third-party URL."""
     feed = _CACHE.get("earth-image")
     if feed is None or feed.image_bytes is None:
-        # Nothing cached yet: try one refresh before telling the visitor it failed.
+        # Nothing cached yet: respect cooldown and refresh under the shared lock.
         async with _lock("earth-image"):
             feed = _CACHE.get("earth-image")
             if feed is None or feed.image_bytes is None:
+                wait_s = _cooldown_remaining("earth-image")
+                if wait_s > 0:
+                    raise _unavailable(UNAVAILABLE_EARTH_IMAGE, wait_s)
                 try:
-                    feed = await _refresh_earth_image()
+                    feed = await _run_refresh("earth-image", _refresh_earth_image)
                 except UpstreamError:
-                    raise HTTPException(503, UNAVAILABLE_EARTH_IMAGE)
+                    raise _unavailable(UNAVAILABLE_EARTH_IMAGE, int(FAILURE_COOLDOWN_SECONDS))
                 _CACHE["earth-image"] = feed
     if feed.image_bytes is None:
-        raise HTTPException(404, "Earth image is not cached yet")
+        raise _unavailable(UNAVAILABLE_EARTH_IMAGE, int(FAILURE_COOLDOWN_SECONDS))
     return Response(
         content=feed.image_bytes,
         media_type="image/jpeg",

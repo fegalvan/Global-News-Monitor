@@ -253,7 +253,7 @@ export default function App() {
               <path d="M5.8 16h20.4" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </div>
-          <span><span className="brand-full">Global News Monitor</span><span className="brand-short">GNM</span> <small>v1.5.2</small></span>
+          <span><span className="brand-full">Global News Monitor</span><span className="brand-short">GNM</span> <small>v1.5.3</small></span>
         </a>
         <nav className="desktop-nav" aria-label="Monitor sections">
           {screens.map(({ id, label, icon: Icon }) => (
@@ -460,7 +460,7 @@ export default function App() {
           totalRecords={analytics?.summary.total_events} externalSearch={headlineJumpToken} />
         <EventFeed page={board.data?.events} loading={board.loading} loadingPage={board.loadingPage}
           pageError={board.pageError} loadMore={board.loadMore} />
-        <PhotoReports />
+        <PhotoReports refresh={refresh} />
         <footer className="workspace-footer">
           <span>Source coverage varies by place and time. Treat changes as reporting signals, not verified event totals.</span>
           <span>Latest reported event date {freshness.data?.latest_event_occurrence_date ?? '—'} · Map boundaries: Natural Earth (world-atlas ISC)</span>

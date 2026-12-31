@@ -9,7 +9,10 @@
 	}
 
 	handle_path /api/* {
-		header Cache-Control "no-store"
+		@unsupported_method not method GET HEAD
+		respond @unsupported_method "Method Not Allowed" 405
+		header ?Cache-Control "no-store"
+		header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 		reverse_proxy api:8000
 	}
 
