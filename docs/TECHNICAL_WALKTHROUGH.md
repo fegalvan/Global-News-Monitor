@@ -1,6 +1,6 @@
 # Global News Monitor technical walkthrough
 
-I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs [v1.5.3](V1.5.3_VALIDATION.md#production-rollout), and this working tree contains the local **v2.0.0** candidate ([validation](V2_VALIDATION.md)). I’ve kept earlier measurements with the release where I measured them.
+I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs **[v2.0.0](V2_VALIDATION.md)**. I’ve kept earlier measurements with the release where I measured them.
 
 ## From an export to a dashboard row
 
@@ -639,7 +639,7 @@ The fix in v1.5.1 uses a two-step lookup and a bounded `DELETE` (LIMIT 1,000). T
 
 ## v2.0.0 local candidate additions
 
-Live Azure production stays on `v1.5.3` (`0016_country_profile`). The local `v2.0.0` candidate builds on the existing database, worker, and API boundaries without adding a new container or external download job. [Validation notes](V2_VALIDATION.md)
+The `v2.0.0` release builds on the existing database, worker, and API boundaries without adding a new container or external download job. [Validation notes](V2_VALIDATION.md)
 
 One distinction shapes every addition in this section:
 
@@ -685,13 +685,13 @@ Before cross-site grouping, two non-destructive guards strip repetitive single-h
 
 ### Expanded World Window observations
 
-**What it adds, and why the archive was replaced:** the shelf that came with earlier releases showed Earth imagery from three static NASA photos bundled in the frontend (`frontend/src/photos/*.jpg`, removed in this candidate) that never updated. Live imagery now comes from the same defensive fetch pattern the other observation feeds already used, at $0 extra and with no embedded players.
+**What it adds, and why the archive was replaced:** the shelf that came with earlier releases showed Earth imagery from three static NASA photos bundled in the frontend (`frontend/src/photos/*.jpg`, removed in this release) that never updated. Live imagery now comes from the same defensive fetch pattern the other observation feeds already used, at $0 extra and with no embedded players.
 
 [`src/api/observations.py`](../src/api/observations.py) keeps all upstream fetches server-side, fixed-URL, redirect-free, identity-encoded, raw-wire-byte-capped, and bounded by a 12-second refresh deadline with stale-if-error fallback and cold HTTP `503` + `Retry-After`. Alongside NOAA airport weather, USGS M4.5+ earthquakes, and NASA EPIC, `v2.0.0` adds NASA EONET v3 open events (also available as a map overlay), US NWS active severe/extreme immediate alerts, Launch Library 2 upcoming targets (900s failure cooldown to respect the 15 req/hr anonymous quota), and NOAA/CIRA GOES-19 (East) / GOES-18 (West) 678×678 GeoColor frames pinned by a 20-character SHA-256 `?v=` token so file requests never refetch. [`PhotoReports.tsx`](../frontend/src/PhotoReports.tsx) presents them in the **World Window** panel next to external "Watch at the source" links, strictly independent of GDELT news filters. A cached, pinned satellite frame costs about the same as a bundled JPEG, and none of these feeds contributes to a news count: an EONET marker or an NWS alert is not evidence for or against a GDELT record.
 
 ### Related-coverage research kept out of v2.0.0 (Phase 3)
 
-Phase 3 asks how to suggest related links: PostgreSQL `pg_trgm` candidate retrieval, cluster-level grouping, and an offline-trained mismatch score. It is documented in [Phase 3 research plan](V2_PHASE3.md) and is **not** part of this candidate — no `pg_trgm` index, no ML scoring, and no clustering shipped in `v2.0.0`.
+Phase 3 asks how to suggest related links: PostgreSQL `pg_trgm` candidate retrieval, cluster-level grouping, and an offline-trained mismatch score. It is documented in [Phase 3 research plan](V2_PHASE3.md) and is **not** part of this release — no `pg_trgm` index, no ML scoring, and no clustering shipped in `v2.0.0`.
 
 The one offline experiment I ran is worth the numbers, and its limits. Against the frozen, independently labeled v1.3 pair corpus (99 pairs; 41 definite holdout pairs), a stdlib-only logistic model written from scratch — exported as 558 bytes of JSON, about 4 µs per pair to score, 0.7 MB peak Python memory — reached F1 `0.973` and Brier `0.050`, against F1 `0.733` and Brier `0.195` for the frozen `token_tfidf >= 0.80` baseline. Its largest single weight is negative `same_host` (−1.114), which behaves like a softer version of the shipped boilerplate guard.
 
