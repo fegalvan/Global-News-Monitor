@@ -20,6 +20,7 @@ import sys
 import tempfile
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
+from html import unescape
 from pathlib import Path
 from time import monotonic, sleep
 from urllib.parse import urlsplit
@@ -38,8 +39,9 @@ MAX_MEMBER_BYTES = 96 * 1024 * 1024
 MAX_LINE_BYTES = 1024 * 1024
 DOWNLOAD_DEADLINE_SECONDS = 90
 PAUSE_SECONDS = 2.0
-MAX_GROUPS = 4
+MAX_GROUPS = 2
 MAX_SLOTS_PER_GROUP = 3
+MAX_REQUESTS = 18
 
 EVENT_COLUMNS = {
     "GLOBALEVENTID": 0,
@@ -49,6 +51,7 @@ EVENT_COLUMNS = {
     "Actor2Name": 16,
     "Actor2CountryCode": 17,
     "EventCode": 26,
+    "EventRootCode": 28,
     "QuadClass": 29,
     "GoldsteinScale": 30,
     "NumMentions": 31,
@@ -81,6 +84,10 @@ MENTION_COLUMNS = {
 }
 EXPORT_SUFFIX = "export.CSV.zip"
 MENTIONS_SUFFIX = "mentions.CSV.zip"
+GKG_SUFFIX = "gkg.csv.zip"
+ALLOWED_SUFFIXES = (EXPORT_SUFFIX, MENTIONS_SUFFIX, GKG_SUFFIX)
+TITLE = re.compile(r"<PAGE_TITLE>([^<]*)</PAGE_TITLE>")
+CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 URL_PATTERN = re.compile(r"https?://\S+?\.export\.CSV\.zip(?=\s|$)")
 TRUSTED_EXPORT_PATH = re.compile(r"/gdeltv2/[0-9]{14}\.export\.CSV\.zip")
 
@@ -97,11 +104,9 @@ def host_of(url: str) -> str:
 
 
 def trusted_url(slot: datetime, suffix: str) -> str:
-    path = slot.strftime(SLOT_FORMAT)
-    if suffix == EXPORT_SUFFIX:
-        return f"{GCS_PREFIX}/{path}.{suffix}"
-    # Mentions must come from the same official directory as the Events file.
-    return f"{GCS_PREFIX}/{path}.{suffix}"
+    if suffix not in ALLOWED_SUFFIXES:
+        raise ValueError("unexpected archive suffix")
+    return f"{GCS_PREFIX}/{slot.strftime(SLOT_FORMAT)}.{suffix}"
 
 
 def fetch(session: requests.Session, url: str, destination, limit: int) -> dict:
@@ -222,6 +227,33 @@ def read_mentions(session: requests.Session, slot: datetime, suffix: str) -> tup
     return rows, meta
 
 
+def read_gkg(session: requests.Session, slot: datetime, suffix: str) -> tuple[dict[str, str], dict]:
+    url = trusted_url(slot, suffix)
+    with tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024) as spool:
+        meta = fetch(session, url, spool, MAX_ARCHIVE_BYTES)
+        meta["kind"] = "gkg"
+        meta["url"] = url
+        if meta["status"] != 200:
+            return {}, meta
+        titles: dict[str, str] = {}
+        with Archive(spool, ".gkg.csv") as archive:
+            for row in archive.lines():
+                if len(row) < 27:
+                    continue
+                found = TITLE.search(row[26])
+                if not found:
+                    continue
+                title = " ".join(CONTROLS.sub("", unescape(found[1])).split())
+                if title:
+                    titles.setdefault(row[4].strip(), title)
+            meta["member"] = archive.member_name
+            meta["member_bytes"] = archive.member_bytes
+            meta["expanded_bytes"] = archive.expanded_bytes
+            meta["archive_rows"] = archive.rows
+            meta["titled_urls"] = len(titles)
+    return titles, meta
+
+
 def as_int(value: str) -> int | None:
     try:
         return int(value)
@@ -262,7 +294,7 @@ def vintage_bucket(age: int | None) -> str:
     return "older_than_17_days"
 
 
-def summarize_group(central: datetime, slots: list[datetime], events_by_slot, mentions_by_slot) -> dict:
+def summarize_group(central: datetime, slots: list[datetime], events_by_slot, mentions_by_slot, gkg_by_slot=None) -> dict:
     group: dict = {
         "central_slot": central.strftime(SLOT_FORMAT),
         "slots": [s.strftime(SLOT_FORMAT) for s in slots],
@@ -272,16 +304,23 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
     all_rows = [row for slot in slots for row in events_by_slot[slot]]
     urls = {row["SOURCEURL"] for row in all_rows}
     event_urls = defaultdict(set)
-    event_first_seen = {}
     for row in all_rows:
         event_urls[row["GLOBALEVENTID"]].add(row["SOURCEURL"])
-        event_first_seen.setdefault(row["GLOBALEVENTID"], row["DATEADDED"] or row["SQLDATE"])
     group["events"] = {
         "rows": len(all_rows),
         "distinct_ids": len(event_urls),
         "distinct_urls": len(urls),
         "distinct_hosts": len({host_of(url) for url in urls}),
         "ids_with_more_than_one_source_url": sum(len(values) > 1 for values in event_urls.values()),
+    }
+    group["events_per_slot"] = {
+        slot.strftime(SLOT_FORMAT): {
+            "rows": len(events_by_slot[slot]),
+            "distinct_ids": len({row["GLOBALEVENTID"] for row in events_by_slot[slot]}),
+            "distinct_urls": len({row["SOURCEURL"] for row in events_by_slot[slot]}),
+            "distinct_hosts": len({host_of(row["SOURCEURL"]) for row in events_by_slot[slot]}),
+        }
+        for slot in slots
     }
 
     # --- Mentions stream shape per slot.
@@ -312,7 +351,30 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
             "translated_rows": sum(1 for m in mentions if m["MentionDocTranslationInfo"]),
             "event_vintage_buckets": dict(vintage),
         }
+
     group["mentions_per_slot"] = per_slot
+
+    # --- Coverage that an Events-only pipeline never sees in the same slot.
+    older: dict[str, dict] = {}
+    for slot in slots:
+        slot_stamp = slot.strftime(SLOT_FORMAT)
+        slot_urls = {row["SOURCEURL"] for row in events_by_slot[slot]}
+        slot_hosts = {host_of(url) for url in slot_urls}
+        aged = [
+            m for m in mentions_by_slot[slot]
+            if m["MentionType"] == "1" and (age_in_minutes(m["EventTimeDate"], m["MentionTimeDate"] or slot_stamp) or 0) >= 60
+        ]
+        aged_urls = {m["MentionIdentifier"] for m in aged}
+        aged_hosts = {host_of(m["MentionIdentifier"]) for m in aged}
+        older[slot_stamp] = {
+            "rows_mentioning_events_at_least_one_hour_old": len(aged),
+            "distinct_event_ids": len({m["GLOBALEVENTID"] for m in aged}),
+            "distinct_urls": len(aged_urls),
+            "distinct_hosts": len(aged_hosts),
+            "urls_absent_from_this_slot_events": len(aged_urls - slot_urls),
+            "hosts_absent_from_this_slot_events": len(aged_hosts - slot_hosts),
+        }
+    group["older_event_coverage"] = older
 
     # --- Mentions rows whose event never appears in this group's Events files.
     group_event_ids = {row["GLOBALEVENTID"] for slot in slots for row in events_by_slot[slot]}
@@ -339,12 +401,14 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
         extra_urls = 0
         extra_hosts = 0
         ids_with_extra = set()
+        joined_ids = set()
         joined_rows = 0
         for mention in mentions_by_slot[slot]:
             event_id = mention["GLOBALEVENTID"]
             if event_id not in ids_in_events or mention["MentionType"] != "1":
                 continue
             joined_rows += 1
+            joined_ids.add(event_id)
             source_urls = url_of_id[event_id]
             identifier = mention["MentionIdentifier"]
             if identifier in source_urls:
@@ -355,6 +419,7 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
                 extra_hosts += 1
         same_slot[slot.strftime(SLOT_FORMAT)] = {
             "event_ids": len(ids_in_events),
+            "event_ids_without_a_same_slot_mention": len(ids_in_events - joined_ids),
             "joined_web_mention_rows": joined_rows,
             "ids_with_a_second_url": len(ids_with_extra),
             "second_url_rows": extra_urls,
@@ -389,6 +454,9 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
         pickup[slot.strftime(SLOT_FORMAT)] = {
             "offset_minutes": 15 * later_index,
             "mentions_rows_total": total_rows,
+            "rows_referencing_any_group_event_id": len(
+                [m for m in mentions if m["GLOBALEVENTID"] in group_event_ids]
+            ),
             "rows_referencing_anchor_ids": len(matching),
             "web_rows_referencing_anchor_ids": len(web_matching),
             "anchor_ids_touched": len(touched_ids),
@@ -404,6 +472,71 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
         hosts = Counter(host_of(url) for url in new_urls)
         pickup[slot.strftime(SLOT_FORMAT)]["new_host_counts"] = dict(hosts.most_common(10))
     group["cross_slot_pickup"] = pickup
+
+    # --- Whole-window view: over the group, which URLs and hosts appear only in Mentions?
+    window_urls = {row["SOURCEURL"] for slot in slots for row in events_by_slot[slot]}
+    window_hosts = {host_of(url) for url in window_urls}
+    joined_mention_urls = {
+        m["MentionIdentifier"]
+        for slot in slots
+        for m in mentions_by_slot[slot]
+        if m["MentionType"] == "1" and m["GLOBALEVENTID"] in group_event_ids
+    }
+    high_confidence_urls = {
+        m["MentionIdentifier"]
+        for slot in slots
+        for m in mentions_by_slot[slot]
+        if m["MentionType"] == "1"
+        and m["GLOBALEVENTID"] in group_event_ids
+        and (as_int(m["Confidence"]) or 0) >= 80
+        and m["InRawText"] == "1"
+    }
+    group["group_window_links"] = {
+        "events_urls": len(window_urls),
+        "events_hosts": len(window_hosts),
+        "mention_urls_for_group_events": len(joined_mention_urls),
+        "mention_urls_not_in_events": len(joined_mention_urls - window_urls),
+        "mention_hosts_not_in_events": len({host_of(url) for url in joined_mention_urls} - window_hosts),
+        "high_confidence_mention_urls_not_in_events": len(high_confidence_urls - window_urls),
+        "high_confidence_hosts_not_in_events": len({host_of(url) for url in high_confidence_urls} - window_hosts),
+    }
+    pickup_high = {}
+    for slot in slots[1:]:
+        slot_stamp = slot.strftime(SLOT_FORMAT)
+        web_matching = [
+            m for m in mentions_by_slot[slot]
+            if m["MentionType"] == "1" and m["GLOBALEVENTID"] in anchor_ids
+        ]
+        kept = [m for m in web_matching if (as_int(m["Confidence"]) or 0) >= 80 and m["InRawText"] == "1"]
+        kept_urls = {m["MentionIdentifier"] for m in kept} - anchor_urls
+        pickup_high[slot_stamp] = {
+            "offset_minutes": 15 * (slots.index(slot)),
+            "rows_at_confidence_80_and_in_raw_text": len(kept),
+            "new_urls_after_that_filter": len(kept_urls),
+            "new_hosts_after_that_filter": len({host_of(url) for url in kept_urls} - anchor_hosts),
+        }
+    group["cross_slot_pickup_high_confidence"] = pickup_high
+
+    # --- Can GKG, which GNM already downloads every slot, label the extra links?
+    if gkg_by_slot:
+        any_titles: dict[str, str] = {}
+        for slot in slots:
+            for url, title in gkg_by_slot[slot].items():
+                any_titles.setdefault(url, title)
+        extras = joined_mention_urls - window_urls
+        high_extras = high_confidence_urls - window_urls
+        group["gkg_title_coverage"] = {
+            "gkg_rows_read": {slot.strftime(SLOT_FORMAT): len(gkg_by_slot[slot]) for slot in slots},
+            "gkg_titled_urls_matching_events": len({url for url in any_titles if url in window_urls}),
+            "extra_mention_urls": len(extras),
+            "extra_mention_urls_with_a_gkg_title": len({url for url in extras if url in any_titles}),
+            "high_confidence_extra_urls_with_a_gkg_title": len({url for url in high_extras if url in any_titles}),
+            "examples": [
+                {"url": url, "title": any_titles[url]}
+                for url in sorted(extras)
+                if url in any_titles
+            ][:6],
+        }
 
     # --- Legacy event coverage columns versus the Mentions-derived truth they claim.
     legacy_mismatch = 0
@@ -447,14 +580,19 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
     # --- Actor-pair rollup candidate: how sparse is a directed country pair?
     pair_counts = Counter()
     pair_urls = defaultdict(set)
+    hourly_pairs = defaultdict(set)
+    hourly_pair_rows = Counter()
     for slot in slots:
+        hour = slot.replace(minute=slot.minute - slot.minute % 60, second=0)
         for row in events_by_slot[slot]:
             left, right = row["Actor1CountryCode"], row["Actor2CountryCode"]
             if not left or not right:
                 continue
-            key = (left, right, row["EventCode"][:1])
+            key = (left, right, row["EventRootCode"] or row["EventCode"][:2])
             pair_counts[key] += 1
             pair_urls[key].add(row["SOURCEURL"])
+            hourly_pairs[hour].add((left, right))
+            hourly_pair_rows[hour] += 1
     single_actor_rows = sum(1 for row in all_rows if not row["Actor1CountryCode"] or not row["Actor2CountryCode"])
     pair_totals = Counter()
     for (left, right, _root), count in pair_counts.items():
@@ -467,6 +605,15 @@ def summarize_group(central: datetime, slots: list[datetime], events_by_slot, me
         "distinct_pair_and_event_root_combinations": len(pair_counts),
         "pairs_reaching_count_20": sum(1 for value in pair_totals.values() if value >= 20),
         "pairs_reaching_count_5": sum(1 for value in pair_totals.values() if value >= 5),
+        # The proposed rollup is one row per (hour, pair, category). This is the
+        # measured per-hour cardinality multiplied by 730 hours, an upper-bound
+        # sizing illustration, not a measured month.
+        "distinct_pairs_per_hour": {
+            hour.strftime(SLOT_FORMAT): len(values) for hour, values in sorted(hourly_pairs.items())
+        },
+        "events_rows_per_hour": {
+            hour.strftime(SLOT_FORMAT): count for hour, count in sorted(hourly_pair_rows.items())
+        },
         "top_pairs": [
             {
                 "actor1": left,
@@ -486,6 +633,7 @@ def main() -> int:
     parser.add_argument("--slots", type=int, default=MAX_SLOTS_PER_GROUP, help="consecutive slots per group (2-3)")
     parser.add_argument("--groups", type=int, default=1, help="independent slot groups (1-4)")
     parser.add_argument("--start", help="first slot of the first group as YYYYmmddHHMMSS (UTC)")
+    parser.add_argument("--gkg", action="store_true", help="also read the same-slot GKG file to test title coverage")
     parser.add_argument("--output", type=Path, required=True, help="JSON result file inside an ignored directory")
     parser.add_argument("--dry-run", action="store_true", help="print the planned requests without downloading")
     args = parser.parse_args()
@@ -496,6 +644,9 @@ def main() -> int:
         parser.error(f"--groups must be between 1 and {MAX_GROUPS}")
     if args.start and not re.fullmatch(r"[0-9]{14}", args.start):
         parser.error("--start must be YYYYmmddHHMMSS")
+    planned_archives = 3 if args.gkg else 2
+    if planned_archives * args.groups * args.slots > MAX_REQUESTS:
+        parser.error(f"this plan exceeds the {MAX_REQUESTS}-request budget")
 
     if args.start:
         first_slot = datetime.strptime(args.start, SLOT_FORMAT)
@@ -522,11 +673,14 @@ def main() -> int:
         for group in range(args.groups)
     ]
     if args.dry_run:
-        for slots in plan:
-            for slot in slots:
-                print(trusted_url(slot, EXPORT_SUFFIX))
-                print(trusted_url(slot, MENTIONS_SUFFIX))
-        print(json.dumps({"planned_requests": 2 * sum(len(slots) for slots in plan)}))
+        suffixes = (EXPORT_SUFFIX, MENTIONS_SUFFIX, GKG_SUFFIX) if args.gkg else (EXPORT_SUFFIX, MENTIONS_SUFFIX)
+        planned = [trusted_url(slot, suffix) for slots in plan for slot in slots for suffix in suffixes]
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(
+            json.dumps({"planned_requests": len(planned), "planned_urls": planned}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(json.dumps({"planned_requests": len(planned), "output": str(args.output)}))
         return 0
 
     output = {
@@ -539,17 +693,23 @@ def main() -> int:
     for slots in plan:
         events_by_slot: dict[datetime, list[dict]] = {}
         mentions_by_slot: dict[datetime, list[dict]] = {}
+        gkg_by_slot: dict[datetime, dict[str, str]] = {}
         for slot in slots:
-            for suffix, reader in ((EXPORT_SUFFIX, read_events), (MENTIONS_SUFFIX, read_mentions)):
+            readers = [(EXPORT_SUFFIX, read_events), (MENTIONS_SUFFIX, read_mentions)]
+            if args.gkg:
+                readers.append((GKG_SUFFIX, read_gkg))
+            for suffix, reader in readers:
                 records, meta = reader(session, slot, suffix)
                 output["requests"].append({"slot": slot.strftime(SLOT_FORMAT), **meta})
                 if suffix == EXPORT_SUFFIX:
                     events_by_slot[slot] = records
-                else:
+                elif suffix == MENTIONS_SUFFIX:
                     mentions_by_slot[slot] = records
+                else:
+                    gkg_by_slot[slot] = records
                 sleep(PAUSE_SECONDS)
             sleep(PAUSE_SECONDS)
-        output["groups"].append(summarize_group(slots[0], slots, events_by_slot, mentions_by_slot))
+        output["groups"].append(summarize_group(slots[0], slots, events_by_slot, mentions_by_slot, gkg_by_slot))
 
     wire = sum(row.get("bytes", 0) for row in output["requests"])
     expanded = sum(row.get("expanded_bytes", 0) for row in output["requests"])
@@ -557,6 +717,8 @@ def main() -> int:
         "requests": len(output["requests"]),
         "wire_bytes": wire,
         "expanded_bytes": expanded,
+        "wire_cap_per_archive": MAX_ARCHIVE_BYTES,
+        "expanded_cap_per_member": MAX_MEMBER_BYTES,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
