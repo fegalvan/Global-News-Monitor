@@ -17,13 +17,18 @@ services:
   api:
     <<: *python-runtime
     read_only: true
+    mem_limit: 256m
+    pids_limit: 64
     depends_on: !reset {}
     environment:
       DATABASE_URL: ${GNM_READ_DATABASE_URL:?Set the read-only Azure database URL}
       PGOPTIONS: "-c statement_timeout=12000 -c default_transaction_read_only=on"
+      GNM_DISABLE_DOCS: "true"
     command: [python, -m, uvicorn, src.api.main:app, --host, 0.0.0.0, --port, "8000", --no-server-header, --no-access-log, --limit-concurrency, "12"]
   scheduler:
     <<: *python-runtime
+    mem_limit: 192m
+    pids_limit: 64
     environment:
       DATABASE_URL: ${GNM_WRITE_DATABASE_URL:?Set the Azure ingestion database URL}
   article_enrichment:

@@ -61,10 +61,10 @@ const officialChannels = [
   },
 ]
 
-export function PhotoReports() {
-  const weather = useResource<WeatherFeed>('/observations/weather', 0)
-  const quakes = useResource<EarthquakeFeed>('/observations/earthquakes', 0)
-  const epic = useResource<EarthImageMeta>('/observations/earth-image', 0)
+export function PhotoReports({ refresh = 0 }: { refresh?: number } = {}) {
+  const weather = useResource<WeatherFeed>('/observations/weather', refresh)
+  const quakes = useResource<EarthquakeFeed>('/observations/earthquakes', refresh)
+  const epic = useResource<EarthImageMeta>('/observations/earth-image', refresh)
 
   const latestQuakes = (quakes.data?.items ?? []).slice(0, 5)
   const epicImgSrc = epic.data?.image_url

@@ -185,7 +185,8 @@ export default function ActivityMap({
   const viewport = useResource<MapData>(filters && !byCountry ? `/map?${queryParams(filters, bounds)}` : null, refresh)
   const data = viewport.data
 
-  const cellQueryPath = inspected && filters && !byCountry
+  const windowTooLongForCell = Boolean(filters && (Date.parse(filters.end) - Date.parse(filters.start)) > 7 * 24 * 3_600_000)
+  const cellQueryPath = inspected && filters && !byCountry && !windowTooLongForCell
     ? `/map/cell?${queryParams(filters, {
         grid_south: inspected.gridSouth,
         grid_west: inspected.gridWest,
@@ -567,7 +568,9 @@ export default function ActivityMap({
         fillColor: '#5cc8e8',
         fillOpacity: 0.24,
       })
-      marker.bindTooltip(`${row.country_name} (${row.country_code}): ${count(row.count)} records (aggregate)`)
+      const tip = document.createElement('span')
+      tip.textContent = `${row.country_name} (${row.country_code}): ${count(row.count)} records (aggregate)`
+      marker.bindTooltip(tip)
       marker.on('click', () => onCountry(row.country_code!))
       marker.addTo(layer)
     }
@@ -591,8 +594,9 @@ export default function ActivityMap({
         fillColor: '#e5a94c',
         fillOpacity: 0.32,
       })
-      const safeTitle = `${q.title}${q.time_utc ? ` · ${utc(q.time_utc)}` : ''} (USGS)`
-      marker.bindTooltip(safeTitle)
+      const tip = document.createElement('span')
+      tip.textContent = `${q.title}${q.time_utc ? ` · ${utc(q.time_utc)}` : ''} (USGS${quakeFeed.data.stale ? ' · stale' : ''})`
+      marker.bindTooltip(tip)
       const pop = document.createElement('div')
       pop.className = 'map-quake-popup'
       const heading = document.createElement('strong')
@@ -891,6 +895,8 @@ export default function ActivityMap({
                 </p>
               )}
             </div>
+          ) : windowTooLongForCell ? (
+            <p className="cell-detail-note" role="status">Cell inspection supports windows up to 7 days. Narrow the time window to view individual records.</p>
           ) : cellDetail.error ? (
             <p className="cell-detail-note" role="alert">Cell details unavailable right now.</p>
           ) : <p className="cell-detail-note" role="status">Loading records in cell…</p>}
@@ -902,7 +908,7 @@ export default function ActivityMap({
           <span>Records per {byCountry ? 'country' : 'cell'}</span>
           {(byCountry ? countryBands : bands).map(({ color, label }) => <span key={label}><i style={{ background: color }} />{label}</span>)}
           {showQuakes && (
-            <span className="legend-obs"><i className="legend-quake-dot" />USGS M4.5+ (independent)</span>
+            <span className="legend-obs"><i className="legend-quake-dot" />USGS M4.5+ (independent{quakeFeed.data?.stale ? ' · stale' : ''})</span>
           )}
         </div>
         {byCountry ? (

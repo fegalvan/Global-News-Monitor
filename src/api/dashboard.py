@@ -251,9 +251,16 @@ def viewport_map(
     }
 
 
-def _grid_aligned(value: float, origin: float, degrees: float) -> bool:
+MAX_CELL_WINDOW_SECONDS = 7 * 24 * 3600
+
+
+def _quantize_grid(value: float, origin: float, degrees: float) -> float | None:
     steps = (value - origin) / degrees
-    return abs(steps - round(steps)) < 1e-9
+    rounded = round(steps)
+    if abs(steps - rounded) >= 1e-9:
+        return None
+    # {0.25, 0.5, 1.0, 2.0} are exact binary floats, so this removes hand-crafted drift.
+    return origin + rounded * degrees
 
 
 @router.get("/map/cell")
@@ -271,14 +278,18 @@ def map_cell(
         raise HTTPException(422, "Grid cell size must be 0.25, 0.5, 1, or 2 degrees.")
     if south >= north or west == east or (west == 180 and east == -180):
         raise HTTPException(422, "Provide a non-empty viewport.")
-    if not _grid_aligned(grid_south, -90, degrees) or not _grid_aligned(grid_west, -180, degrees):
+    snapped_south = _quantize_grid(grid_south, -90.0, float(degrees))
+    snapped_west = _quantize_grid(grid_west, -180.0, float(degrees))
+    if snapped_south is None or snapped_west is None:
         raise HTTPException(422, "Grid cell coordinates must align with the requested cell size.")
-    if grid_south + degrees > 90 or grid_west + degrees > 180:
+    if snapped_south + degrees > 90 or snapped_west + degrees > 180:
         raise HTTPException(422, "Grid cell lies outside coordinate bounds.")
     filters = params.window()
+    if (filters.end - filters.start).total_seconds() > MAX_CELL_WINDOW_SECONDS:
+        raise HTTPException(422, "Cell inspection supports windows up to 7 days.")
     bounds = (south, west, north, east)
     with get_connection() as connection, read_snapshot(connection):
-        result = fetch_cell(connection, filters, bounds, grid_south, grid_west, float(degrees))
+        result = fetch_cell(connection, filters, bounds, snapped_south, snapped_west, float(degrees))
     for row in result["rows"]:
         row["event_time_utc"] = row["event_time_utc"].astimezone(timezone.utc)
         row["event_label"] = get_event_label(row["event_code"] or "")
@@ -288,8 +299,8 @@ def map_cell(
     return {
         "filters": filters,
         "bounds": {"south": south, "west": west, "north": north, "east": east},
-        "grid_south": grid_south,
-        "grid_west": grid_west,
+        "grid_south": snapped_south,
+        "grid_west": snapped_west,
         "cell_degrees": float(degrees),
         **result,
     }

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from datetime import datetime, timezone
 from decimal import Decimal
 from time import perf_counter
@@ -22,14 +23,23 @@ from src.main import (
     get_tension_payload,
 )
 
-app = FastAPI(title="Global News Monitor API", version="1.5.2")
+_disable_docs = os.getenv("GNM_DISABLE_DOCS", "").strip().lower() in ("1", "true", "yes")
+app = FastAPI(
+    title="Global News Monitor API",
+    version="1.5.3",
+    docs_url=None if _disable_docs else "/docs",
+    redoc_url=None if _disable_docs else "/redoc",
+)
 app.include_router(dashboard_router)
 app.include_router(observations_router)
 logger = logging.getLogger("uvicorn.error")
 TIMED_ROUTES = {
     "/analytics", "/events", "/history", "/map", "/map/cell",
-    "/country-profile", "/coverage", "/briefing", "/health/monitor",
-    "/observations/weather", "/observations/earthquakes", "/observations/earth-image",
+    "/country-profile", "/coverage", "/briefing", "/countries",
+    "/freshness", "/health/monitor", "/health/ready",
+    "/latest", "/stats", "/spikes", "/tension",
+    "/observations/weather", "/observations/earthquakes",
+    "/observations/earth-image", "/observations/earth-image/file",
 }
 
 
@@ -38,12 +48,18 @@ async def time_dashboard_requests(request: Request, call_next):
     if request.url.path not in TIMED_ROUTES:
         return await call_next(request)
     start = perf_counter()
-    response = await call_next(request)
-    elapsed_ms = 1000 * (perf_counter() - start)
-    response.headers["Server-Timing"] = f"app;dur={elapsed_ms:.1f}"
-    logger.info("dashboard_request path=%s status=%d elapsed_ms=%.1f",
-                request.url.path, response.status_code, elapsed_ms)
-    return response
+    status_code = 500
+    response = None
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        elapsed_ms = 1000 * (perf_counter() - start)
+        if response is not None:
+            response.headers["Server-Timing"] = f"app;dur={elapsed_ms:.1f}"
+        logger.info("dashboard_request path=%s status=%d elapsed_ms=%.1f",
+                    request.url.path, status_code, elapsed_ms)
 
 
 @app.exception_handler(DatabaseError)

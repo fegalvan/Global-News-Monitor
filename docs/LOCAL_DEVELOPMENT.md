@@ -257,10 +257,28 @@ A quick mental model for what shows up in Docker Desktop:
 | **Env / secrets** | Base file uses `POSTGRES_PASSWORD` (rehearsal override uses restricted roles) | Separate URLs per service: `GNM_READ_DATABASE_URL`, `GNM_WRITE_DATABASE_URL`, `GNM_ARTICLE_DATABASE_URL` |
 | **What runs continuously** | `web`, `api`, `postgres` (`scheduler` & `article_enrichment` optional for fixed data) | `web`, `api` (read-only FS, no migrate on boot), `scheduler`, plus `article_enrichment` |
 
-**Keeping Docker Desktop clean (3 safe commands):**
-1. `docker ps -a` — see what is running and what is stopped.
-2. `docker system df` — see how much disk space images, containers, volumes, and build cache use.
-3. `docker builder prune` — clear unused build cache safely (never add `--volumes` to a prune command unless you mean to delete stored databases).
+### What is in my Docker Desktop
+
+Three names matter, and all of them are local. Azure runs its own Docker Engine, managed PostgreSQL server, and scheduler.
+
+| Name you see | What it is | Who writes its data | Safe default |
+| --- | --- | --- | --- |
+| `gnm-v13-dec04-rehearsal` | Old Dec 4 v1.3 rehearsal (`postgres`, `api`, `scheduler`, `article_enrichment`, `web` on `https://localhost:8448/`). | Its own `scheduler` and `article_enrichment` ingest GDELT exports every 15 minutes into `gnm-v13-dec04-restore-data`. | Keep **stopped**. It duplicates Azure ingestion, and its 17-day retention pruned older Dec 4 rows (the durable archive is `.ssh/gnm-v13-dec04-backup/production.dump`). |
+| `gnm-v13-linux` | Old v1.3 fixed sample (304,502 events, Nov 23–Dec 3, 2026) at `https://localhost:8445/`. | Nobody (scheduler stopped Dec 3). | Keep the volume; stop containers when idle. |
+| `gnm-v152-preview`, `gnm-v152-api`, `gnm-v152-tests`, `gnm-v152-op-restore` | Current local set: isolated preview DB, preview API (`http://127.0.0.1:8186`), disposable pytest DBs (`127.0.0.1:55582`), and isolated 1.5M-row backup restore. | Only local `migrate`, `ingest`, and `pytest`. | Keep `preview` + `api` + `tests` when working; keep `op-restore` stopped when idle. |
+
+Use [`scripts/gnm_docker.ps1`](../scripts/gnm_docker.ps1) for safe day-to-day control — it only runs `ps`, `inspect`, `stats`, `system df`, `start`, and `stop` (never `rm`, `rmi`, `volume rm`, `prune`, or `compose down`):
+
+```powershell
+& .\scripts\gnm_docker.ps1 status       # what is running, stopped, and holding RAM/disk
+& .\scripts\gnm_docker.ps1 quiet        # stop duplicate ingestion + old previews + finished restores (deletes nothing)
+& .\scripts\gnm_docker.ps1 preview-up   # start isolated local preview (127.0.0.1:8186)
+& .\scripts\gnm_docker.ps1 test-up      # start disposable pytest DBs (127.0.0.1:55582)
+```
+
+**Why old stacks start by themselves:** `compose.yaml` sets `restart: unless-stopped` on `postgres`, `api`, `web`, and `&backend` workers. Any Compose stack left running auto-starts with Docker Desktop — including its scheduler. Running `docker stop` (or `gnm_docker.ps1 quiet`) marks them intentionally stopped without touching any data volume.
+
+**Safe cleanup rule:** `docker builder prune` frees unused build cache only. Never add `--volumes` or run `docker compose down -v` unless you have verified an external backup restore first. Keep current release images plus one rollback pair (`v1.5.1` / `v1.5.2`).
 
 ## Checking the v1.5 briefing
 

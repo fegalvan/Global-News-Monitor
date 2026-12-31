@@ -460,7 +460,7 @@ export default function App() {
           totalRecords={analytics?.summary.total_events} externalSearch={headlineJumpToken} />
         <EventFeed page={board.data?.events} loading={board.loading} loadingPage={board.loadingPage}
           pageError={board.pageError} loadMore={board.loadMore} />
-        <PhotoReports />
+        <PhotoReports refresh={refresh} />
         <footer className="workspace-footer">
           <span>Source coverage varies by place and time. Treat changes as reporting signals, not verified event totals.</span>
           <span>Latest reported event date {freshness.data?.latest_event_occurrence_date ?? '—'} · Map boundaries: Natural Earth (world-atlas ISC)</span>
