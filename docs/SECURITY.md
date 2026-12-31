@@ -40,11 +40,11 @@ If a separate owner-controlled domain is approved later, evaluate Free WAF and r
 
 References: [Cloudflare WAF](https://developers.cloudflare.com/waf/) · [Primary setup](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) · [Partial setup](https://developers.cloudflare.com/dns/zone-setups/partial-setup/setup/) · [Origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/) · [Docker Scout](https://docs.docker.com/guides/docker-scout/).
 
-For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs **[v1.5.2](V1.5.2_VALIDATION.md#production-rollout)**; branch `release/v1.5.3` prepares the **[v1.5.3 security & resilience candidate](V1.5.3_VALIDATION.md)**.
+For now, prioritize refreshed scans, supported patches, documented reachability and the existing low-cost deployment boundary. Production runs **[v1.5.3](V1.5.3_VALIDATION.md#production-rollout)**.
 
-## v1.5.3 candidate hardening
+## v1.5.3 security & resilience release
 
-The `v1.5.3` candidate fixes and verifies:
+The `v1.5.3` release (live on Azure December 31, 2026) fixes and verifies:
 - **Confirmed vulnerability:** replaced string-based Leaflet `bindTooltip()` calls for earthquake and country-symbol markers in `ActivityMap.tsx` with DOM `span` + `textContent` (preventing HTML interpretation via `innerHTML`).
 - **Upstream fetch bounds & cooldowns:** `src/api/observations.py` requests `Accept-Encoding: identity`, rejects unexpected `Content-Encoding`, reads raw wire bytes with `aiter_raw()`, wraps refreshes in a `12 s` `asyncio.wait_for` deadline, applies a `30 s` monotonic failure cooldown (`Retry-After` on cold `503`, stale-if-error when cached), guards integer overflow / deep JSON recursion, and logs bounded outcome fields.
 - **Reverse-proxy & container hardening:** `deploy/Caddyfile` switches to deferred `header ?Cache-Control "no-store"` (fixing the duplicate `['no-store', 'public, max-age=3600']` header on the EPIC JPEG), adds `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` on `/api/*`, and restricts API methods to `GET`/`HEAD` (`405` otherwise). `deploy/compose.azure.yaml` adds `mem_limit`/`pids_limit` on `api` (`256m`, `64`) and `scheduler` (`192m`, `64`) and sets `GNM_DISABLE_DOCS=true`.
