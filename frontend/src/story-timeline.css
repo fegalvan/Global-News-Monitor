@@ -3,6 +3,7 @@
 /* Compact pre-filter vs sample diversity strip inside Briefing */
 .story-diversity-strip {
   display: grid;
+  flex-shrink: 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0 .82rem .42rem;
   border: 1px solid var(--border);

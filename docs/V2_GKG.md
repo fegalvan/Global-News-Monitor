@@ -1,12 +1,18 @@
 # What an article adds to the map
 
+Two GDELT datasets answer two different questions, and this project reads both every 15 minutes:
+
+> **GDELT Events tells us *what happened and where*, while GKG (Global Knowledge Graph) tells us *what the news is talking about and how it's being reported*.**
+
+Events coding supplies a record's actors, action, location and source link. GKG reads the article itself and describes the document: its title, the topics it touches, and the emotional balance of its writing. Through `v1.5.3` this project kept only the title and language out of GKG. The `v2.0.0` candidate adds two more of those document fields, chosen because the worker already unpacks the archive. Both answers are automated, and neither verifies an event.
+
 One URL can appear in several GDELT Events records. For example, if two links produce three records and one more link produces a fourth, the reader sees four linked records, three URLs and 1.33 linked records per URL. The number of hostnames depends on where those links came from. Different sites can repeat the same wire story.
 
 The [coverage query](../src/ingestion/coverage_queries.py) counts exact trimmed URLs from the newest 20,000 matching records. It excludes unusable links from both sides of the ratio. An empty denominator gives `null`. Hostnames are lowercased and include subdomains. The host count includes the long tail beyond the top eight in the source table. Both measures describe the inspected sample before headline search, domain selection, sorting or pagination.
 
 ## Two fields the worker already downloads
 
-The title worker opens an English GKG archive for each eligible slot. GDELT's [GKG 2.1 codebook](https://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf) describes the enhanced themes and document tone fields. On a matching article, the [worker](../src/pipeline/article_enrichment.py) reads two more columns from the same row as the first usable title.
+The title worker opens an English GKG archive for each eligible slot. The archives this pipeline reads carry the GKG 2.0 column layout; GDELT's [GKG 2.1 codebook](https://data.gdeltproject.org/documentation/GDELT-Global_Knowledge_Graph_Codebook-V2.1.pdf) is the reference that documents the enhanced themes and document tone fields. On a matching article, the [worker](../src/pipeline/article_enrichment.py) reads two more columns from the same row as the first usable title.
 
 - **Document tone** uses the first component of column 16 (zero-based index 15). It measures the balance of positive and negative vocabulary across the document on a scale from −100 to +100. Zero may mean both kinds of language appeared. The value says little about the severity of a particular coded event.
 - **Themes** come from column 9 (zero-based index 8). Each name comes with a character offset. Repeated mentions count once. The [mapping](../src/domain/gkg_context.py) keeps 12 topic flags in a two-byte integer. The API shows up to four in a fixed order. Their order carries no confidence or frequency information.
