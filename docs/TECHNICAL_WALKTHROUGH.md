@@ -2,6 +2,36 @@
 
 I wrote this walkthrough for someone who wants to understand the implementation, including someone with a programming or data background who has not built a full web application before. The [development journey](DEVELOPMENT_JOURNEY.md) follows the project in order. Here I go further into the code, SQL, and math behind the decisions. The live site runs **[v2.0.0](V2_VALIDATION.md)**. I’ve kept earlier measurements with the release where I measured them.
 
+## How the pieces fit together
+
+I think of GNM as two processes: collecting data continuously, and answering questions when someone opens the dashboard. They share a database but do not have to run at the same time.
+
+```mermaid
+flowchart TD
+    E["GDELT Events: coded actions and locations"] --> P["Python Events collector"]
+    G["GDELT GKG: titles, themes and tone"] --> W["Python article worker"]
+    P --> D[("Azure PostgreSQL + PostGIS")]
+    W --> D
+    B["Visitor's browser: React"] <-->|HTTPS| C["Caddy"]
+    C -->|Serves built frontend| B
+    C <-->|API requests| A["FastAPI"]
+    A <-->|SQL queries| D
+```
+
+The collectors, FastAPI and Caddy run in Docker containers on an Azure Linux VM. PostgreSQL is a separate managed Azure service. React runs in the visitor's browser, not in the database or Python worker.
+
+| Technology | Why I use it |
+| --- | --- |
+| Python | Download, clean and store incoming data. |
+| PostgreSQL | Keep records and answer structured questions using SQL. |
+| PostGIS | Add geographic operations to PostgreSQL. |
+| FastAPI | Let the browser request filtered data without connecting to the database directly. |
+| React, TypeScript and Vite | Build the interactive dashboard and package it as static files. |
+| Caddy | Serve those files, route API requests and manage HTTPS. |
+| Docker Compose | Run the application services together with consistent configuration. |
+
+For example, choosing Vietnam on the map sends a request through Caddy to FastAPI. FastAPI queries PostgreSQL for the selected time range and country, and React uses the returned JSON to update the map and charts. Meanwhile, the collectors can continue importing new exports independently.
+
 ## From an export to a dashboard row
 
 The application collects GDELT 2.0 Event exports. A record encodes an actor, an
@@ -17,25 +47,18 @@ imported files.
 
 ```mermaid
 sequenceDiagram
-    participant Clock as Scheduler
-    participant GDELT as GDELT archive
-    participant ETL as Python collector
-    participant DB as PostgreSQL + PostGIS
-    participant API as FastAPI
-    participant UI as React
-    Clock->>ETL: Run sync every 15 minutes
-    ETL->>GDELT: Find newest published export
-    ETL->>DB: Read recent export checkpoints
-    loop Bounded catch-up plan
-        ETL->>GDELT: Download one export ZIP
-        ETL->>DB: Write deduplicated raw and normalized batches
-        ETL->>DB: Commit completion and quality audit
+    participant S as Scheduler
+    participant G as GDELT
+    participant P as Python collector
+    participant D as PostgreSQL
+    S->>P: Run every 15 minutes
+    P->>G: Find newest export
+    P->>D: Check which files are complete
+    loop Missing eligible exports
+        P->>G: Download ZIP
+        P->>D: Save raw and normalized rows
+        P->>D: Mark export complete after successful writes
     end
-    UI->>API: Poll freshness
-    API->>DB: Read completed checkpoints and event times
-    UI->>API: Load a shared filtered window
-    API->>DB: Query pages and aggregate counts
-    API-->>UI: Events, charts, and map cells
 ```
 
 ## Ingestion and checkpointing
@@ -649,7 +672,7 @@ The Events export is what the pipeline has always been built on: automated actor
 
 ### Reusing the GKG archive for tone and themes
 
-**What GKG adds here:** context about the article rather than about the coded event — what the piece is about, and with what emotional balance. **Why it was cheap enough to add:** the headline worker already downloads and decompresses the English GKG ZIP archive every 15 minutes (about 4.6–6.3 MB compressed, 14–19 MB expanded) just to extract `<PAGE_TITLE>` and `srclc`, so the extra fields cost 0 download bytes. In `v2.0.0`, [`src/domain/gkg_context.py`](../src/domain/gkg_context.py) reads two extra columns from the same row when a URL matches:
+GKG adds information about the article itself: its topics and the balance of positive and negative language. the headline worker already downloads and decompresses the English GKG ZIP archive every 15 minutes (about 4.6–6.3 MB compressed, 14–19 MB expanded) just to extract `<PAGE_TITLE>` and `srclc`, so the extra fields cost 0 download bytes. In `v2.0.0`, [`src/domain/gkg_context.py`](../src/domain/gkg_context.py) reads two extra columns from the same row when a URL matches:
 
 - **Document tone (`gkg_tone`)** comes from the first comma-separated component of column 16 (zero-based index 15). It ranges from −100 to +100 and measures the balance of positive and negative vocabulary across the article—not how severe a coded event was. Fields over 256 bytes, rows without exactly 6 commas, or out-of-range values return `null`.
 - **Theme flags (`gkg_theme_mask`)** come from column 9 (zero-based index 8), stored as a two-byte `smallint` bitmask covering 12 fixed topics. On the local archive sample, matching only `NATURAL_DISASTER` missed specific tags like `NATURAL_DISASTER_FLOOD`, while matching the whole prefix would have let ambiguous tags like `NATURAL_DISASTER_ICE` slip through. The mapping explicitly admits ten specific hazard variants alongside the parent tag. Missing or oversized (`> 65,536` bytes) fields return `null`; a readable field with no selected tags returns `[]`. The API returns up to four labels in fixed display order without implying frequency or confidence.
@@ -658,7 +681,7 @@ Revision [`0017_gkg_context`](../migrations/versions/0017_gkg_context.py) adds n
 
 ### Separating link duplication from outlet breadth
 
-**What it adds:** a reader sees how much of a count comes from the same link being coded more than once before any filter is applied. One article URL can generate several GDELT event records. In `v2.0.0`, [`coverage_queries.py`](../src/ingestion/coverage_queries.py) returns two pre-filter pool ratios on both `/coverage` and `/briefing`:
+To understand a rise in reporting volume, it helps to distinguish repeated records from distinct links and source hostnames. One article URL can generate several GDELT event records. In `v2.0.0`, [`coverage_queries.py`](../src/ingestion/coverage_queries.py) returns two pre-filter pool ratios on both `/coverage` and `/briefing`:
 
 - `distinct_hosts`: count of distinct lowercased hostnames across valid trimmed URLs in the inspected slice (including the long tail beyond the top eight domains).
 - `records_per_url`: `linked_records / unique_urls`, or `null` when `unique_urls` is zero.
@@ -667,7 +690,7 @@ Both are computed before headline search, domain filtering, sorting, or paginati
 
 ### Short-window comparisons and shared reporting
 
-**What they add:** two ways to see what a daily or weekly total hides — a burst inside one day, and the countries that keep appearing inside the same article URL.
+Daily and weekly totals can hide short bursts of reporting. Country totals also cannot show which countries appear together in the same article. These two features address those questions.
 
 [`history_queries.py`](../src/ingestion/history_queries.py) adds `short_windows` (`3` and `6` hours) to `GET /history`. Each anchor reads two adjacent 3-hour blocks in a single SQL query (28 blocks across today, yesterday, and 12 prior weeks—84 hours of hourly summaries). Three-hour windows require 12 complete exports; six-hour windows require 24. Both reuse the same coverage gates, percentage-change floor (`>= 20` previous records), category-revision boundary, and weekly MAD score thresholds (`>= 8` complete compatible weeks, median `>= 20`, score `>= 3.5`, excess `>= 20`, and `>= 50%` rise). Because the 3h and 6h windows overlap, two flags can reflect the same surge, and the score remains descriptive without a calibrated false-alarm rate.
 
@@ -677,7 +700,7 @@ On the December 31, 2026 local PostgreSQL restore (1,507,621 retained rows, para
 
 ### Host-pickup timelines and boilerplate guards
 
-**What they add:** a reader can tell whether a matching headline arrived through new outlets or one site publishing more links, and repetitive site templates stop counting as cross-site evidence without any link disappearing.
+The timeline distinguishes new source hostnames from additional links on a hostname already seen. The grouping rules also exclude repeated website templates from cross-site evidence without removing the original links.
 
 In the **Latest Batch Feed** ([`Briefing.tsx`](../frontend/src/Briefing.tsx), [`storyAnalysis.ts`](../frontend/src/storyAnalysis.ts)), each `Across sites` group keeps the strict normalized headline key and 30-minute window, and adds an inline SVG step track (`StoryGrowthTrack`) plus an expandable chronological rail (`oldest -> newest`). Solid cyan markers denote a **first-seen hostname** and hollow amber markers denote an **extra URL from an already-seen hostname**, while tied timestamps say `Simultaneous batch` rather than implying a timed sequence.
 
@@ -685,7 +708,7 @@ Before cross-site grouping, two non-destructive guards strip repetitive single-h
 
 ### Expanded World Window observations
 
-**What it adds, and why the archive was replaced:** the shelf that came with earlier releases showed Earth imagery from three static NASA photos bundled in the frontend (`frontend/src/photos/*.jpg`, removed in this release) that never updated. Live imagery now comes from the same defensive fetch pattern the other observation feeds already used, at $0 extra and with no embedded players.
+The observation section in earlier releases showed Earth imagery from three static NASA photos bundled in the frontend (`frontend/src/photos/*.jpg`, removed in this release) that never updated. Live imagery now comes from the same defensive fetch pattern the other observation feeds already used, at $0 extra and with no embedded players.
 
 [`src/api/observations.py`](../src/api/observations.py) keeps all upstream fetches server-side, fixed-URL, redirect-free, identity-encoded, raw-wire-byte-capped, and bounded by a 12-second refresh deadline with stale-if-error fallback and cold HTTP `503` + `Retry-After`. Alongside NOAA airport weather, USGS M4.5+ earthquakes, and NASA EPIC, `v2.0.0` adds NASA EONET v3 open events (also available as a map overlay), US NWS active severe/extreme immediate alerts, Launch Library 2 upcoming targets (900s failure cooldown to respect the 15 req/hr anonymous quota), and NOAA/CIRA GOES-19 (East) / GOES-18 (West) 678×678 GeoColor frames pinned by a 20-character SHA-256 `?v=` token so file requests never refetch. [`PhotoReports.tsx`](../frontend/src/PhotoReports.tsx) presents them in the **World Window** panel next to external "Watch at the source" links, strictly independent of GDELT news filters. A cached, pinned satellite frame costs about the same as a bundled JPEG, and none of these feeds contributes to a news count: an EONET marker or an NWS alert is not evidence for or against a GDELT record.
 
@@ -693,7 +716,7 @@ Before cross-site grouping, two non-destructive guards strip repetitive single-h
 
 Phase 3 asks how to suggest related links: PostgreSQL `pg_trgm` candidate retrieval, cluster-level grouping, and an offline-trained mismatch score. It is documented in [Phase 3 research plan](V2_PHASE3.md) and is **not** part of this release — no `pg_trgm` index, no ML scoring, and no clustering shipped in `v2.0.0`.
 
-The one offline experiment I ran is worth the numbers, and its limits. Against the frozen, independently labeled v1.3 pair corpus (99 pairs; 41 definite holdout pairs), a stdlib-only logistic model written from scratch — exported as 558 bytes of JSON, about 4 µs per pair to score, 0.7 MB peak Python memory — reached F1 `0.973` and Brier `0.050`, against F1 `0.733` and Brier `0.195` for the frozen `token_tfidf >= 0.80` baseline. Its largest single weight is negative `same_host` (−1.114), which behaves like a softer version of the shipped boilerplate guard.
+I tested the approach offline before deciding whether to include it in the dashboard. Against the frozen, independently labeled v1.3 pair corpus (99 pairs; 41 definite holdout pairs), a stdlib-only logistic model written from scratch — exported as 558 bytes of JSON, about 4 µs per pair to score, 0.7 MB peak Python memory — reached F1 `0.973` and Brier `0.050`, against F1 `0.733` and Brier `0.195` for the frozen `token_tfidf >= 0.80` baseline. Its largest single weight is negative `same_host` (−1.114), which behaves like a softer version of the shipped boilerplate guard.
 
-Three reasons keep it offline: the holdout is small (41 definite pairs, wide bootstrap intervals) and this was its second use, so it is burned for tuning; the negative host weight rests on very few same-host labels and may encode the one confirmed WHMI case; and a pairwise corpus, where each URL is eligible for at most one reviewed pair, cannot test the failure clustering actually risks — a bridge article transitively merging two separate stories. The next step is fresh untouched windows and cluster-level labels, not another evaluation on the 2026 sample. [Phase 3 plan](V2_PHASE3.md) · [v2.0 opportunities](V2.0_OPPORTUNITIES.md)
+Three reasons keep it offline: the holdout is small (41 definite pairs, wide bootstrap intervals) and this was its second use, so it is no longer an untouched test set; the negative host weight rests on very few same-host labels and may encode the one confirmed WHMI case; and a pairwise corpus, where each URL is eligible for at most one reviewed pair, cannot test the failure clustering actually risks — a bridge article transitively merging two separate stories. The next step is fresh untouched windows and cluster-level labels, not another evaluation on the 2026 sample. [Phase 3 plan](V2_PHASE3.md) · [v2.0 opportunities](V2.0_OPPORTUNITIES.md)
 
